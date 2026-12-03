@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="영수증으로 함께 만드는 우리 동네 마트 가격 지도">
+<title>장바구니 지도</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header><div class="top"><a href="/" class="brand"><span>▤</span> 장바구니 지도</a><a class="button dark" href="#register">영수증 등록</a></div></header>
+<main>
+<section class="hero">
+<p class="eyebrow">우리 동네 장보기</p>
+<h1>어디서 사면<br>더 저렴할까요?</h1>
+<p>영수증으로 확인한 마트 가격을 한눈에 비교하세요.</p>
+<form id="search"><label for="query" class="sr">상품명</label><input id="query" maxlength="80" placeholder="상품명을 입력하세요. 예: 신라면"><button>검색</button></form>
+<div class="chips" aria-label="추천 검색"><button type="button" data-query="신라면">신라면</button><button type="button" data-query="우유">우유</button><button type="button" data-query="달걀">달걀</button></div>
+</section>
+<p id="mode" class="notice" hidden></p>
+<section class="panel" aria-labelledby="results-title">
+<div class="section-head"><div><h2 id="results-title">등록된 가격</h2><p>같은 규격을 선택해 지점별 최신 가격을 비교하세요.</p></div><label>정렬 <select id="sort"><option value="latest">최신 게시순</option><option value="price">낮은 가격순</option><option value="distance">가까운 거리순</option></select></label></div>
+<div id="variants" class="chips"></div><p id="search-status" role="status"></p><div id="results"></div>
+</section>
+<section class="panel" aria-labelledby="map-title">
+<div class="section-head"><div><h2 id="map-title">주변 마트 지도</h2><p>현재 위치나 주소를 기준으로 3km 안의 마트를 찾습니다.</p></div><button id="locate" class="outline" type="button">현재 위치</button></div>
+<form id="address-form"><label for="address" class="sr">지역 주소</label><input id="address" required maxlength="80" placeholder="주소 입력"><button class="dark">주소 검색</button></form>
+<p id="map-status" role="status">비교할 위치를 선택하세요.</p><div id="map" aria-label="주변 마트 지도" hidden></div><ul id="nearby"></ul>
+</section>
+<section id="register" class="panel">
+<div class="section-head"><div><h2>영수증 등록</h2><p>사진은 이 기기에서만 읽고, 확인한 가격 정보만 게시합니다.</p></div></div>
+<label class="upload" for="photo">▤　영수증 촬영 또는 사진 선택</label><input class="sr" id="photo" type="file" accept="image/*">
+<p id="ocr-status" role="status">사진을 선택하거나 아래 항목을 직접 입력하세요.</p>
+<form id="publish">
+<label for="store-query">마트 지점 찾기</label><div class="field-pair"><input id="store-query" maxlength="100" placeholder="예: 이마트 성수점"><button type="button" id="find-store" class="outline">지점 검색</button></div>
+<div id="stores"></div>
+<label for="store-name">선택한 마트 지점</label><input id="store-name" maxlength="120" required placeholder="지도 검색에서 지점을 선택하세요">
+<label for="purchase-date">구매일 (선택)</label><input id="purchase-date" type="date">
+<div id="items"></div><button class="outline" id="add-item" type="button">상품 추가</button>
+<button type="submit" class="dark">가격 게시</button><p id="publish-status" role="status"></p>
+</form>
+</section>
+</main>
+<footer>장바구니 지도 · 모든 가격은 영수증 기준 등록가입니다.</footer>
+</body>
+</html>

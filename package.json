@@ -1,0 +1,6 @@
+{
+  "name": "receipt-market-map",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node --env-file-if-exists=.env.local scripts/dev.mjs", "test": "node --test" }
+}
