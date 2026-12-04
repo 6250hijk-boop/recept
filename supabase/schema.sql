@@ -1,13 +1,13 @@
 begin;
 
-create table public.stores (
+create table if not exists public.stores (
   id text primary key,
   name text not null,
   address text not null,
   lat double precision not null check (lat between -90 and 90),
   lng double precision not null check (lng between -180 and 180)
 );
-create table public.receipts (
+create table if not exists public.receipts (
   id uuid primary key default gen_random_uuid(),
   store_id text not null references public.stores,
   purchase_date date,
@@ -15,22 +15,33 @@ create table public.receipts (
   fingerprint text not null unique,
   actor_hash text not null
 );
-create index receipts_actor_time on public.receipts (actor_hash, posted_at desc);
-create index receipts_posted_at on public.receipts (posted_at desc);
-create table public.price_entries (
+create index if not exists receipts_actor_time on public.receipts (actor_hash, posted_at desc);
+create index if not exists receipts_posted_at on public.receipts (posted_at desc);
+create table if not exists public.price_entries (
   id bigint generated always as identity primary key,
   receipt_id uuid not null references public.receipts on delete cascade,
   name text not null check (char_length(name) between 1 and 100),
   variant text not null check (char_length(variant) between 1 and 60),
   price integer not null check (price between 1 and 100000000)
 );
-create index price_entries_receipt on public.price_entries (receipt_id);
+create index if not exists price_entries_receipt on public.price_entries (receipt_id);
 alter table public.stores enable row level security;
 alter table public.receipts enable row level security;
 alter table public.price_entries enable row level security;
-revoke all on public.stores, public.receipts, public.price_entries from anon, authenticated;
+revoke all on public.stores, public.receipts, public.price_entries from public, anon, authenticated;
 
-create function public.publish_receipt(p_store jsonb, p_items jsonb, p_purchase_date date, p_actor text)
+-- Browser roles use search_prices for public results. The server publishes through publish_receipt.
+drop policy if exists block_direct_access on public.stores;
+create policy block_direct_access on public.stores
+  as restrictive for all to anon, authenticated using (false) with check (false);
+drop policy if exists block_direct_access on public.receipts;
+create policy block_direct_access on public.receipts
+  as restrictive for all to anon, authenticated using (false) with check (false);
+drop policy if exists block_direct_access on public.price_entries;
+create policy block_direct_access on public.price_entries
+  as restrictive for all to anon, authenticated using (false) with check (false);
+
+create or replace function public.publish_receipt(p_store jsonb, p_items jsonb, p_purchase_date date, p_actor text)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   receipt_key uuid;
@@ -61,7 +72,7 @@ begin
 end;
 $$;
 
-create function public.search_prices(p_query text, p_variant text, p_lat double precision, p_lng double precision, p_sort text)
+create or replace function public.search_prices(p_query text, p_variant text, p_lat double precision, p_lng double precision, p_sort text)
 returns jsonb language sql stable security definer set search_path = '' as $$
   with matches as (
     select e.id, e.name, e.variant, e.price, r.posted_at, r.purchase_date,
@@ -100,6 +111,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   );
 $$;
 
+alter function public.publish_receipt(jsonb, jsonb, date, text) owner to postgres;
+alter function public.search_prices(text,text,double precision,double precision,text) owner to postgres;
 revoke execute on function public.publish_receipt(jsonb, jsonb, date, text) from public, anon, authenticated;
 grant execute on function public.publish_receipt(jsonb, jsonb, date, text) to service_role;
 revoke execute on function public.search_prices(text,text,double precision,double precision,text) from public;

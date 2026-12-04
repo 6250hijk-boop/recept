@@ -11,18 +11,22 @@ npm run dev
 npm test
 ```
 
-브라우저에서 http://localhost:3000 을 엽니다. Supabase 설정이 없으면 체험 가격이 표시되고 입력한 데이터는 해당 브라우저에 저장됩니다. 카카오 키가 없는 체험 모드에서 위치 비교는 서울역 예시 위치와 예시 지점 목록으로 확인합니다. OCR은 라이브러리 및 언어 모델 다운로드를 위해 인터넷이 필요합니다.
+브라우저에서 http://localhost:3000 을 엽니다. Supabase 설정이 없으면 직접 등록한 가격이 해당 브라우저에 저장됩니다. 카카오 키가 없는 체험 모드에서 위치 비교는 서울역 예시 위치와 예시 지점 목록으로 확인합니다.
+
+영수증 등록에서 **사진 찍기**를 누르고 카메라 권한을 허용하면 후면 카메라를 우선해 미리보기를 엽니다. **촬영**을 누르면 글자 인식을 시작합니다. 이미 찍은 영수증은 **사진 선택**으로 불러옵니다. 카메라는 HTTPS 또는 localhost에서 사용할 수 있고, OCR은 라이브러리 및 언어 모델 다운로드를 위해 인터넷이 필요합니다.
 
 ## Supabase와 카카오 설정
 
-1. Supabase Free 프로젝트의 SQL Editor에서 `supabase/schema.sql`을 한 번 실행합니다. 지점, 영수증, 가격 이력 테이블과 게시·검색 함수를 생성합니다.
-2. `.env.example`을 `.env.local`로 복사하고 Supabase 프로젝트 URL, Publishable Key, Secret Key를 입력합니다. Secret Key는 서버에서만 사용합니다.
+1. Supabase 프로젝트의 SQL Editor에서 `supabase/schema.sql`을 실행합니다. 지점, 영수증, 가격 이력 테이블과 RLS 정책, 게시·검색 함수를 설정합니다. 기존 앱 테이블과 저장된 가격이 있어도 같은 SQL을 다시 실행할 수 있습니다.
+2. `.env.example`을 `.env.local`로 복사합니다. `NEXT_PUBLIC_SUPABASE_URL`에 프로젝트 URL을, `NEXT_PUBLIC_SUPABASE_ANON_KEY`에 Publishable Key를 입력합니다. 이 두 값으로 검색 API를 사용할 수 있습니다. 가격 게시에는 서버 전용 `SUPABASE_SECRET_KEY`와 카카오 키 두 개가 필요합니다.
 3. 카카오 개발자 콘솔에서 앱과 카카오맵 API를 활성화합니다. REST API 키와 JavaScript 플랫폼 키를 입력하고 JavaScript 키의 허용 도메인으로 `http://localhost:3000`과 배포 URL을 등록합니다.
 4. 서버를 재시작하고 마트 지점을 검색해 선택한 뒤 가격을 게시합니다. 상품을 검색해 게시일과 최신가를 확인하고 현재 위치나 주소를 선택해 3km 이내 지점의 가격을 비교합니다.
 
 ## GitHub와 Vercel 배포
 
 이 폴더를 GitHub 저장소에 올리고 Vercel에서 가져옵니다. 프레임워크는 Other를 사용하고 서버 함수는 `api`, 웹 파일은 설정된 `public`에서 배포합니다. Vercel 환경 변수에 `.env.example`의 항목을 등록한 뒤 배포합니다. Supabase와 카카오의 비밀 키는 GitHub 저장소에 넣지 마세요. 카카오 무료 쿼터 조건과 Vercel Hobby의 개인·비상업 조건을 확인하세요.
+
+배포 후 `/api/receipt?action=config`에서 `dbReady`와 `publishReady`로 환경 변수 로딩 상태를 확인합니다. `/api/receipt?action=search&q=우유`에서 `variants`와 `groups`가 반환되면 실제 DB 조회까지 성공한 것입니다.
 
 ## 비교 기준
 

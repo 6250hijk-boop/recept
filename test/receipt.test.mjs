@@ -12,13 +12,13 @@ test('영수증에서 상품 가격을 읽고 소계와 결제 정보를 제외�
 
 test('서버 설정 응답이 비밀 키를 공개하지 않는다', async () => {
   const response = await api.fetch(new Request('https://example.test/api/receipt?action=config'));
-  assert.deepEqual(Object.keys(await response.json()).sort(), ['dbReady', 'mapKey']);
+  assert.deepEqual(Object.keys(await response.json()).sort(), ['dbReady', 'mapKey', 'publishReady']);
 });
 
 test('게시 요청에서 입력을 검증하고 사진 없이 확인된 지점과 가격만 전달한다', async t => {
   const keys = {
-    SUPABASE_URL: 'https://supabase.example.test',
-    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://supabase.example.test',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_test',
     SUPABASE_SECRET_KEY: 'sb_secret_test',
     KAKAO_REST_API_KEY: 'rest-test',
     KAKAO_JAVASCRIPT_KEY: 'map-test',
@@ -33,6 +33,7 @@ test('게시 요청에서 입력을 검증하고 사진 없이 확인된 지점�
     if (url.startsWith('https://dapi.kakao.com/')) {
       return Response.json({ documents: [{ id: '10', place_name: '마트', address_name: '서울', x: '127', y: '37' }] });
     }
+    assert.equal(url, keys.NEXT_PUBLIC_SUPABASE_URL + '/rest/v1/rpc/publish_receipt');
     assert.equal(options.headers.apikey, keys.SUPABASE_SECRET_KEY);
     published.push(JSON.parse(options.body));
     return Response.json('receipt-id');

@@ -19,7 +19,7 @@ const calendar = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeZon
 const won = value => money.format(value) + '원';
 const product = entry => entry.name + ' / ' + entry.variant;
 const dateLabel = entry => calendar.format(new Date(entry.posted_at)) + ' 게시' + (entry.purchase_date ? ' · 구매 ' + entry.purchase_date : '');
-let config = { dbReady: false, mapKey: null };
+let config = { dbReady: false, publishReady: false, mapKey: null };
 let query = '';
 let variant = '';
 let origin;
@@ -38,11 +38,6 @@ const sampleStores = [
   { id: 'demo-1', name: '서울역 마트 (예시)', address: '서울 중구', lat: 37.5557, lng: 126.969 },
   { id: 'demo-2', name: '만리동 마트 (예시)', address: '서울 중구', lat: 37.553, lng: 126.963 },
 ];
-const sampleData = ['신라면', '우유', '달걀'].flatMap((name, index) => sampleStores.map((store, storeIndex) => ({
-  name, variant: ['5개입', '1L', '10구'][index], price: [3950, 2780, 3980][index] + storeIndex * 300,
-  store_id: store.id, store_name: store.name, address: store.address, lat: store.lat, lng: store.lng,
-  posted_at: '2026-11-28T05:00:00Z', purchase_date: '2026-11-28', history: [],
-})));
 
 async function api(action, params = {}, body) {
   const response = await fetch('/api/receipt?' + new URLSearchParams({ action, ...params }), body ? {
@@ -70,7 +65,7 @@ function readDemo() {
 
 function demoSearch(sort) {
   const normalized = value => value.toLowerCase().replace(/\s+/g, '');
-  const matches = [...readDemo(), ...sampleData].filter(entry => normalized(entry.name).includes(normalized(query)));
+  const matches = readDemo().filter(entry => normalized(entry.name).includes(normalized(query)));
   const options = [...new Set(matches.map(product))].sort();
   const byStore = new Map();
   for (const entry of matches) {
@@ -233,15 +228,14 @@ function addItem(data = {}) {
   if (el('items').childElementCount >= 30) return;
   const row = node('div', null, 'item');
   for (const field of [
-    { key: 'name', label: '상품명', max: 100, hint: '신라면' },
-    { key: 'variant', label: '규격', max: 60, hint: '5개입' },
-    { key: 'price', label: '비교 가격 (원)', hint: '3950' },
+    { key: 'name', label: '상품명', max: 100 },
+    { key: 'variant', label: '규격', max: 60 },
+    { key: 'price', label: '비교 가격 (원)' },
   ]) {
     const label = node('label', field.label);
     const input = node('input');
     input.name = field.key;
     input.required = true;
-    input.placeholder = field.hint;
     input.value = data[field.key] ?? '';
     if (field.max) input.maxLength = field.max;
     else Object.assign(input, { type: 'number', inputMode: 'numeric', min: 1, max: 100000000, step: 1 });
@@ -256,11 +250,6 @@ function addItem(data = {}) {
 }
 
 el('search').addEventListener('submit', event => { event.preventDefault(); variant = ''; search(); });
-document.querySelectorAll('[data-query]').forEach(item => item.addEventListener('click', () => {
-  el('query').value = item.dataset.query;
-  variant = '';
-  search();
-}));
 el('sort').addEventListener('change', search);
 el('add-item').addEventListener('click', () => addItem());
 
@@ -308,11 +297,15 @@ el('find-store').addEventListener('click', async () => {
   } catch (error) { if (id === storeRequest) el('stores').textContent = error.message; }
 });
 
-el('photo').addEventListener('change', async event => {
-  const input = event.target;
-  const file = input.files[0];
-  if (!file) return;
-  input.disabled = true;
+const photoButtons = [el('take-photo'), el('choose-photo')];
+const camera = el('camera');
+const preview = el('camera-preview');
+const capture = el('capture-photo');
+const photoInput = el('photo');
+let cameraRequest = 0;
+
+async function readReceiptPhoto(file) {
+  photoButtons.forEach(button => { button.disabled = true; });
   el('ocr-status').textContent = '인식 도구를 준비하고 있어요.';
   try {
     const result = await recognizeReceipt(file, update => {
@@ -329,7 +322,81 @@ el('photo').addEventListener('change', async event => {
       ? '상품 후보 ' + result.items.length + '개를 찾았어요. 지점, 규격, 수량과 할인 조건을 확인하고 실제 비교할 가격을 입력하세요.'
       : '상품과 가격을 짝짓지 못했어요. 다시 촬영하거나 직접 입력하세요.';
   } catch (error) { el('ocr-status').textContent = '인식 실패 · ' + error.message + ' 직접 입력할 수 있어요.'; }
-  finally { input.value = ''; input.disabled = false; }
+  finally {
+    photoButtons.forEach(button => { button.disabled = false; });
+  }
+}
+
+function stopCamera() {
+  ++cameraRequest;
+  preview.srcObject?.getTracks().forEach(track => track.stop());
+  preview.srcObject = null;
+  preview.hidden = true;
+  capture.disabled = true;
+}
+
+el('take-photo').addEventListener('click', async () => {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    el('ocr-status').textContent = '이 브라우저에서는 카메라를 열 수 없어요. 사진 선택을 이용하세요.';
+    return;
+  }
+  const request = ++cameraRequest;
+  el('camera-status').textContent = '카메라를 여는 중이에요. 권한을 요청하면 허용하세요.';
+  camera.showModal();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' } },
+    });
+    if (request !== cameraRequest || !camera.open) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    preview.srcObject = stream;
+    preview.hidden = false;
+    await preview.play();
+    if (request !== cameraRequest || !camera.open) return;
+    capture.disabled = false;
+    el('camera-status').textContent = '영수증이 화면에 들어오면 촬영하세요.';
+  } catch (error) {
+    if (request !== cameraRequest || !camera.open) return;
+    stopCamera();
+    el('camera-status').textContent = error.name === 'NotAllowedError'
+      ? '브라우저의 사이트 설정에서 카메라를 허용한 후 다시 시도하세요.'
+      : '카메라를 열 수 없어요. 카메라 연결을 확인하거나 사진 선택을 이용하세요.';
+  }
+});
+
+el('close-camera').addEventListener('click', () => camera.close());
+camera.addEventListener('close', stopCamera);
+window.addEventListener('pagehide', () => {
+  stopCamera();
+  if (camera.open) camera.close();
+});
+capture.addEventListener('click', () => {
+  if (!preview.videoWidth || !preview.videoHeight) return;
+  capture.disabled = true;
+  const frame = document.createElement('canvas');
+  frame.width = preview.videoWidth;
+  frame.height = preview.videoHeight;
+  frame.getContext('2d').drawImage(preview, 0, 0);
+  frame.toBlob(photo => {
+    if (!camera.open) return;
+    if (!photo) {
+      capture.disabled = false;
+      el('camera-status').textContent = '사진을 저장하지 못했어요. 다시 촬영하세요.';
+      return;
+    }
+    camera.close();
+    readReceiptPhoto(photo);
+  }, 'image/jpeg', 0.92);
+});
+
+el('choose-photo').addEventListener('click', () => photoInput.click());
+photoInput.addEventListener('change', () => {
+  const file = photoInput.files[0];
+  photoInput.value = '';
+  if (file) readReceiptPhoto(file);
 });
 
 el('publish').addEventListener('submit', async event => {
@@ -343,6 +410,10 @@ el('publish').addEventListener('submit', async event => {
     price: Number(row.querySelector('[name=price]').value),
   }));
   if (!storeName || items.some(item => !item.name || !item.variant)) { status.textContent = '지점과 모든 상품명·규격을 입력하세요.'; return; }
+  if (config.dbReady && !config.publishReady) {
+    status.textContent = '가격 게시에는 Supabase Secret 키와 카카오 설정이 필요합니다.';
+    return;
+  }
   if (config.dbReady && !selectedStore) { status.textContent = '지점 검색 결과에서 마트를 선택하세요.'; return; }
   const submit = event.submitter;
   submit.disabled = true;
@@ -369,11 +440,10 @@ el('publish').addEventListener('submit', async event => {
 
 addItem();
 try { config = await api('config'); } catch { /* Static preview uses local demo data. */ }
-if (!config.dbReady || !config.mapKey) {
+if (!config.publishReady) {
   el('mode').hidden = false;
   el('mode').textContent = !config.dbReady
-    ? '체험 모드 · 예시 가격을 보여주며, 작성한 기록은 이 브라우저에만 저장됩니다.'
-    : '카카오 지도 설정 후 주소 검색과 지점 선택, 가격 게시를 사용할 수 있습니다.';
+    ? '작성한 가격 기록은 이 브라우저에만 저장됩니다.'
+    : '가격을 검색할 수 있어요. 가격 게시에는 Supabase Secret 키와 카카오 설정이 필요합니다.';
 }
-if (!config.dbReady) el('query').value = '신라면';
 search();

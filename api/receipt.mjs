@@ -25,8 +25,8 @@ function place(row) {
     lat: Number(row.y), lng: Number(row.x) };
 }
 
-async function rpc(name, body, key) {
-  return fetch(process.env.SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/rpc/' + name, {
+async function rpc(projectUrl, name, body, key) {
+  return fetch(projectUrl.replace(/\/$/, '') + '/rest/v1/rpc/' + name, {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json',
       ...(key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}) },
@@ -44,12 +44,16 @@ export default {
     const url = new URL(request.url);
     const params = url.searchParams;
     const action = params.get('action');
-    const dbReady = Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY && process.env.SUPABASE_SECRET_KEY);
+    const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
+    const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || process.env.SUPABASE_PUBLISHABLE_KEY?.trim();
+    const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
+    const dbReady = Boolean(projectUrl && publishableKey);
     const mapsReady = Boolean(process.env.KAKAO_REST_API_KEY && process.env.KAKAO_JAVASCRIPT_KEY);
+    const publishReady = Boolean(dbReady && secretKey && mapsReady);
 
     try {
       if (request.method === 'POST' && action === 'publish') {
-        if (!dbReady || !mapsReady) return json({ error: 'Supabase와 카카오 설정이 필요합니다.' }, 503);
+        if (!publishReady) return json({ error: '가격 게시에는 Supabase Secret 키와 카카오 설정이 필요합니다.' }, 503);
         if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSON 요청이 필요합니다.' }, 415);
         const raw = await request.text();
         if (raw.length > 18000) return json({ error: '게시 요청이 너무 큽니다.' }, 413);
@@ -69,10 +73,10 @@ export default {
         if (!store) return json({ error: '마트 지점을 다시 검색해 선택하세요.' }, 400);
         const safeItems = items.map(({ name, variant, price }) => ({ name: name.trim(), variant: variant.trim(), price }));
         const ip = request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() || 'local';
-        const actor = createHash('sha256').update(process.env.SUPABASE_SECRET_KEY + ':' + ip).digest('hex');
-        const result = await rpc('publish_receipt', {
+        const actor = createHash('sha256').update(secretKey + ':' + ip).digest('hex');
+        const result = await rpc(projectUrl, 'publish_receipt', {
           p_store: place(store), p_items: safeItems, p_purchase_date: purchaseDate, p_actor: actor,
-        }, process.env.SUPABASE_SECRET_KEY);
+        }, secretKey);
         if (!result.ok) {
           const info = await result.json();
           if (info.code === '23505') return json({ error: '같은 내용의 영수증이 이미 게시되었습니다.' }, 409);
@@ -84,7 +88,7 @@ export default {
       }
 
       if (request.method !== 'GET') return json({ error: '지원하지 않는 요청입니다.' }, 405);
-      if (action === 'config') return json({ dbReady, mapKey: mapsReady ? process.env.KAKAO_JAVASCRIPT_KEY : null });
+      if (action === 'config') return json({ dbReady, publishReady, mapKey: mapsReady ? process.env.KAKAO_JAVASCRIPT_KEY : null });
       if (action === 'search') {
         if (!dbReady) return json({ error: 'Supabase 연결 설정이 필요합니다.' }, 503);
         const query = params.get('q')?.trim() || '';
@@ -95,9 +99,9 @@ export default {
         if (hasOrigin && !origin) return json({ error: '위치를 확인하세요.' }, 400);
         const sort = params.get('sort') || 'latest';
         if (!['latest', 'price', 'distance'].includes(sort)) return json({ error: '정렬을 확인하세요.' }, 400);
-        const result = await rpc('search_prices', { p_query: query, p_variant: variant,
+        const result = await rpc(projectUrl, 'search_prices', { p_query: query, p_variant: variant,
           p_lat: origin?.lat ?? null, p_lng: origin?.lng ?? null, p_sort: sort,
-        }, process.env.SUPABASE_PUBLISHABLE_KEY);
+        }, publishableKey);
         if (!result.ok) throw new Error('Supabase search ' + result.status);
         return json(await result.json());
       }

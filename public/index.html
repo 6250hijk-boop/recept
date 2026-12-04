@@ -15,8 +15,7 @@
 <p class="eyebrow">우리 동네 장보기</p>
 <h1>어디서 사면<br>더 저렴할까요?</h1>
 <p>영수증으로 확인한 마트 가격을 한눈에 비교하세요.</p>
-<form id="search"><label for="query" class="sr">상품명</label><input id="query" maxlength="80" placeholder="상품명을 입력하세요. 예: 신라면"><button>검색</button></form>
-<div class="chips" aria-label="추천 검색"><button type="button" data-query="신라면">신라면</button><button type="button" data-query="우유">우유</button><button type="button" data-query="달걀">달걀</button></div>
+<form id="search"><label for="query" class="sr">상품명</label><input id="query" maxlength="80" placeholder="상품명을 입력하세요"><button>검색</button></form>
 </section>
 <p id="mode" class="notice" hidden></p>
 <section class="panel" aria-labelledby="results-title">
@@ -30,8 +29,17 @@
 </section>
 <section id="register" class="panel">
 <div class="section-head"><div><h2>영수증 등록</h2><p>사진은 이 기기에서만 읽고, 확인한 가격 정보만 게시합니다.</p></div></div>
-<label class="upload" for="photo">▤　영수증 촬영 또는 사진 선택</label><input class="sr" id="photo" type="file" accept="image/*">
-<p id="ocr-status" role="status">사진을 선택하거나 아래 항목을 직접 입력하세요.</p>
+<button class="upload" id="take-photo" type="button" aria-haspopup="dialog">사진 찍기</button>
+<button class="outline" id="choose-photo" type="button" aria-controls="photo">사진 선택</button>
+<input id="photo" type="file" accept="image/*" hidden>
+<dialog id="camera" aria-labelledby="camera-title">
+  <h2 id="camera-title">영수증 촬영</h2>
+  <p id="camera-status" role="status"></p>
+  <video id="camera-preview" autoplay muted playsinline hidden></video>
+  <button id="capture-photo" class="dark" type="button" disabled>촬영</button>
+  <button id="close-camera" class="outline" type="button">닫기</button>
+</dialog>
+<p id="ocr-status" role="status">영수증을 촬영하거나 사진을 선택하세요. 아래 항목을 직접 입력할 수도 있어요.</p>
 <form id="publish">
 <label for="store-query">마트 지점 찾기</label><div class="field-pair"><input id="store-query" maxlength="100" placeholder="예: 이마트 성수점"><button type="button" id="find-store" class="outline">지점 검색</button></div>
 <div id="stores"></div>
