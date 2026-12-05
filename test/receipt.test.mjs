@@ -2,20 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import api from '../api/receipt.mjs';
 import { parseReceipt } from '../public/ocr.js';
-import { parseGeminiReceipt } from '../public/receipt-import.js';
-
-test('Gemini JSON에서 상품을 가져오고 불확실한 가격과 잘못된 날짜는 비워 둔다', () => {
-  const json = JSON.stringify({
-    store: '우리마트',
-    purchaseDate: '2026-02-30',
-    items: [{ name: '우유', variant: '1L', price: 2750 }, { name: '사과', price: null }],
-  });
-  assert.deepEqual(parseGeminiReceipt('```json\n' + json + '\n```'), {
-    store: '우리마트', purchaseDate: '',
-    items: [{ name: '우유', variant: '1L', price: 2750 }, { name: '사과', variant: '', price: '' }],
-  });
-  assert.throws(() => parseGeminiReceipt('잘못된 응답'), /JSON/);
-});
 
 test('영수증에서 상품 가격을 읽고 소계와 결제 정보를 제외한다', () => {
   assert.deepEqual(parseReceipt('이마트 성수점\n2026.11.28\n신라면 3950 1 3,950\n서울우유 2,780원\n합계 6,730\n카드결제 6,730'), {

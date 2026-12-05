@@ -39,6 +39,18 @@ async function prepareImage(file) {
   }
 }
 
+function rotateImage(image, degrees) {
+  const canvas = document.createElement('canvas');
+  const sideways = degrees % 180 !== 0;
+  canvas.width = sideways ? image.height : image.width;
+  canvas.height = sideways ? image.width : image.height;
+  const context = canvas.getContext('2d', { alpha: false });
+  context.translate(canvas.width / 2, canvas.height / 2);
+  context.rotate(degrees * Math.PI / 180);
+  context.drawImage(image, -image.width / 2, -image.height / 2);
+  return canvas;
+}
+
 export async function recognizeReceipt(file, progress) {
   if ((file.type && !file.type.startsWith('image/')) || file.size > 30 * 1024 * 1024) {
     throw new Error('30MB 이하의 이미지 파일을 선택하세요.');
@@ -46,6 +58,7 @@ export async function recognizeReceipt(file, progress) {
   const image = await prepareImage(file);
   const assets = new URL('./ocr-assets/', import.meta.url);
   let worker;
+  let correctingOrientation = false;
   try {
     const { default: tesseract } = await import(new URL('tesseract.esm.min.js', assets).href);
     worker = await tesseract.createWorker(['kor', 'eng'], 1, {
@@ -53,7 +66,7 @@ export async function recognizeReceipt(file, progress) {
       corePath: assets.href,
       langPath: assets.href,
       workerBlobURL: false,
-      logger: progress,
+      logger: update => progress?.({ ...update, correctingOrientation }),
       errorHandler: () => {},
     });
   } catch {
@@ -61,7 +74,24 @@ export async function recognizeReceipt(file, progress) {
   }
   try {
     const { data } = await worker.recognize(image);
-    return parseReceipt(data.text);
+    let best = parseReceipt(data.text);
+    if (best.items.length && data.confidence >= 75) return best;
+    let bestScore = best.items.length ? data.confidence + Math.min(best.items.length, 10) : -1;
+    correctingOrientation = true;
+    progress?.({ status: 'checking orientation', correctingOrientation });
+    for (const degrees of [90, 270, 180]) {
+      const rotated = rotateImage(image, degrees);
+      const { data: attempt } = await worker.recognize(rotated);
+      const result = parseReceipt(attempt.text);
+      if (!result.items.length) continue;
+      const score = attempt.confidence + Math.min(result.items.length, 10);
+      if (score > bestScore) {
+        best = result;
+        bestScore = score;
+      }
+      if (attempt.confidence >= 90 && result.items.length > 1) break;
+    }
+    return best;
   } catch {
     throw new Error('사진에서 글자를 읽지 못했어요. 영수증을 밝은 곳에서 다시 촬영하세요.');
   } finally {

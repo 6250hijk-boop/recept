@@ -1,5 +1,4 @@
 import { recognizeReceipt } from './ocr.js';
-import { geminiPrompt, parseGeminiReceipt } from './receipt-import.js';
 
 const el = id => document.getElementById(id);
 function node(tag, value, className) {
@@ -315,46 +314,17 @@ function fillReceipt(result) {
   return items.length;
 }
 
-el('copy-gemini-prompt').addEventListener('click', async () => {
-  const status = el('gemini-status');
-  try {
-    await navigator.clipboard.writeText(geminiPrompt);
-    status.textContent = '요청 문구를 복사했어요.';
-  } catch {
-    const prompt = el('gemini-prompt');
-    prompt.value = geminiPrompt;
-    prompt.hidden = false;
-    prompt.focus();
-    prompt.select();
-    status.textContent = '선택된 문구를 복사해 Gemini에 붙여넣으세요.';
-  }
-});
-
-el('import-gemini').addEventListener('click', () => {
-  const input = el('gemini-result');
-  const status = el('gemini-status');
-  try {
-    const result = parseGeminiReceipt(input.value);
-    const added = fillReceipt(result);
-    if (!added) {
-      status.textContent = '상품은 최대 30개까지 입력할 수 있어요.';
-      return;
-    }
-    input.value = '';
-    status.textContent = '상품 ' + added + '개를 추가했어요. ' +
-      (added < result.items.length ? '30개 한도 때문에 일부를 제외했어요. ' : '') +
-      '가격과 규격을 확인하고 마트 지점을 선택하세요.';
-  } catch (error) {
-    status.textContent = error.message;
-  }
-});
-
 async function readReceiptPhoto(file) {
   photoButtons.forEach(button => { button.disabled = true; });
   el('ocr-status').textContent = '인식 도구를 준비하고 있어요.';
   try {
     const result = await recognizeReceipt(file, update => {
-      if (update.status === 'recognizing text') el('ocr-status').textContent = '글자 인식 중 ' + Math.round(update.progress * 100) + '%';
+      if (update.status === 'recognizing text') {
+        const message = update.correctingOrientation ? '방향을 보정하며 인식 중 ' : '글자 인식 중 ';
+        el('ocr-status').textContent = message + Math.round(update.progress * 100) + '%';
+      } else if (update.correctingOrientation) {
+        el('ocr-status').textContent = '영수증의 글자가 가로로 읽히도록 방향을 확인하고 있어요.';
+      }
     });
     const added = result.items.length ? fillReceipt(result) : 0;
     el('ocr-status').textContent = added
