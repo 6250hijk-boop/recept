@@ -47,8 +47,8 @@ export async function recognizeReceipt(file, progress) {
   const assets = new URL('./ocr-assets/', import.meta.url);
   let worker;
   try {
-    const { createWorker } = await import(new URL('tesseract.esm.min.js', assets).href);
-    worker = await createWorker(['kor', 'eng'], 1, {
+    const { default: tesseract } = await import(new URL('tesseract.esm.min.js', assets).href);
+    worker = await tesseract.createWorker(['kor', 'eng'], 1, {
       workerPath: new URL('worker.min.js', assets).href,
       corePath: assets.href,
       langPath: assets.href,
