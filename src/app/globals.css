@@ -186,8 +186,14 @@ details .field-grid { margin-block: .45rem .75rem; }
 .chat .bot { justify-self: start; background: var(--tint); color: var(--ink); }
 .chat .user { justify-self: end; background: var(--accent); color: white; }
 .draft { margin-block: 1rem; }
-.food-row { padding: .8rem; border: 1px solid var(--line); border-radius: .7rem; margin-bottom: .55rem; }
-.food-row > button { margin-top: .55rem; }
+.food-table { min-width: 0; table-layout: fixed; margin-top: .55rem; }
+.food-table th:nth-child(2) { width: clamp(5rem, 30%, 12rem); }
+.food-table th:last-child { width: 3rem; }
+.food-table th, .food-table td { padding: .35rem .2rem; }
+.food-table input { padding-inline: .45rem; }
+.food-table .remove-food { width: 2.75rem; padding-inline: 0; font-size: 1.25rem; }
+.food-actions { margin-top: .75rem; }
+.food-options { border-top: 1px solid var(--line); padding-top: .35rem; }
 .nutrition-lookup > p { margin-top: .6rem; }
 .nutrition-results { padding: 0; margin: .65rem 0; list-style: none; display: grid; gap: .45rem; }
 .nutrition-results button { width: 100%; display: grid; justify-items: start; text-align: left; }

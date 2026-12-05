@@ -1,12 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Feedback, Heading, History } from "@/components/JournalUI";
-import { nutrients, record, time, useJournal, type Food } from "@/lib/journal";
+import { record, time, useJournal, type Food } from "@/lib/journal";
 import { command, parseMeal } from "./parse";
-import { NutritionLookup, NutritionValues } from "./NutritionLookup";
-
-type FoodDraft = Food & { draftId: string };
-const makeDraft = (item: Food): FoodDraft => ({ ...item, draftId: crypto.randomUUID() });
+import { NutritionValues } from "./NutritionLookup";
+import { FoodConfirmation, makeDraft, type FoodDraft } from "./FoodConfirmation";
 
 type Speech = {
   lang: string;
@@ -99,8 +97,8 @@ export default function FoodPage() {
     } catch { setFeedback("마이크를 시작하지 못했어요."); }
   }
 
-  function update(index: number, fields: Partial<Food>) {
-    setDraft((previous) => previous.map((item, i) => i === index ? { ...item, ...fields } : item));
+  function update(id: string, fields: Partial<Food>) {
+    setDraft((previous) => previous.map((item) => item.draftId === id ? { ...item, ...fields } : item));
   }
 
   return <>
@@ -110,24 +108,11 @@ export default function FoodPage() {
         <p className="bot">무엇을 먹었나요?</p>
         {messages.map((item, i) => <p className={item.who} key={i}>{item.text}</p>)}
       </div>
-      {!!draft.length && <fieldset disabled={saving || listening} className="draft"><legend>음식과 수량 확인</legend>
-        {draft.map((item, i) => <div className="food-row" key={item.draftId}>
-          <div className="field-grid"><label>음식 {i + 1}<input value={item.name} onChange={(event) => update(i, { name: event.target.value, nutritionSource: undefined })} /></label><label>수량<input value={item.quantity} placeholder="미입력" onChange={(event) => update(i, { quantity: event.target.value, nutritionSource: undefined })} /></label></div>
-          <NutritionLookup key={item.name} name={item.name} quantity={item.quantity} selection={item.nutritionSource} onChange={(nutritionSource) => update(i, { nutritionSource })} />
-          <details><summary>영양성분 직접 입력 · 조리 형태 (선택)</summary><div className="field-grid">
-            {Object.entries(nutrients).map(([rawKey, label]) => {
-              const key = rawKey as keyof typeof nutrients;
-              const max = key === "lactose" || key === "sweetener" ? 1 : key === "fodmap" || key === "spice" ? 3 : undefined;
-              return <label key={key}>{label}<input type="number" min="0" max={max} step={max === undefined ? "any" : "1"} value={item.nutrition?.[key] ?? ""} onChange={(event) => {
-                const value = event.target.valueAsNumber;
-                update(i, { nutrition: { ...item.nutrition, [key]: event.target.validity.valid && Number.isFinite(value) ? value : undefined } });
-              }} /></label>;
-            })}
-            <label>조리 형태<select value={item.preparation ?? ""} onChange={(event) => update(i, { preparation: event.target.value || undefined })}><option value="">선택 안 함</option>{["생식", "튀김", "삶음·찜", "구이", "가공식품", "기타"].map((label) => <option key={label}>{label}</option>)}</select></label>
-          </div></details><button type="button" onClick={() => setDraft((previous) => previous.filter((_, index) => index !== i))}>음식 {i + 1} 삭제</button>
-        </div>)}
-        <div className="actions"><button onClick={() => setDraft((previous) => [...previous, makeDraft({ name: "", quantity: "" })])}>음식 추가</button><button onClick={() => handle("다시")}>다시 말하기</button><button className="primary" disabled={draft.some((item) => !item.name.trim())} onClick={() => void confirm()}>맞아요 · 저장</button></div>
-      </fieldset>}
+      {!!draft.length && <FoodConfirmation key={original} items={draft} disabled={saving || listening}
+        onUpdate={update}
+        onRemove={(id) => setDraft((previous) => previous.filter((item) => item.draftId !== id))}
+        onAdd={() => setDraft((previous) => [...previous, makeDraft({ name: "", quantity: "" })])}
+        onRetry={() => handle("다시")} onConfirm={() => void confirm()} />}
       <form className="composer" onSubmit={(event) => { event.preventDefault(); handle(input); }}>
         <label>음식 또는 확인 답변<input value={input} disabled={listening || saving} onChange={(event) => setInput(event.target.value)} placeholder="카레 물 도너츠 또는 카레 150g, 물 200mL" /></label>
         <button type="button" disabled={saving} onClick={listening ? () => speech.current?.abort() : listen}>{listening ? "음성 입력 중지" : "음성 입력"}</button>
