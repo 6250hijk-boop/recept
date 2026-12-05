@@ -7,3 +7,4 @@
 - Supabase 조회에는 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_ANON_KEY`를 사용한다. 영수증 저장에는 서버 전용 키를 사용한다.
 - 영수증 저장과 조회에 필요한 테이블 및 RLS 정책은 `supabase/schema.sql`에서 관리한다.
 - 코드 변경 후 GitHub `main`에 반영하고 Vercel 운영 배포 적용을 확인한다.
+- 영수증 인식 파일은 앱과 같은 도메인에서 제공한다. 사진을 브라우저에서 처리하고, 파일을 열 수 없는 경우와 인식 도구를 불러오지 못한 경우에 각각 안내한다.

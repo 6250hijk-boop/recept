@@ -22,7 +22,11 @@ const server = createServer(async (incoming, outgoing) => {
       outgoing.end(Buffer.from(await response.arrayBuffer()));
       return;
     }
-    const file = files[url.pathname];
+    const ocrAsset = url.pathname.match(/^\/ocr-assets\/(tesseract\.esm\.min\.js|worker\.min\.js|tesseract-core-(?:simd-)?lstm\.wasm\.js|(?:kor|eng)\.traineddata\.gz)$/);
+    const file = files[url.pathname] || (ocrAsset && [
+      'ocr-assets/' + ocrAsset[1],
+      ocrAsset[1].endsWith('.js') ? 'text/javascript; charset=utf-8' : 'application/gzip',
+    ]);
     if (!file) { outgoing.writeHead(404).end(); return; }
     const bytes = await readFile(new URL('../public/' + file[0], import.meta.url));
     outgoing.writeHead(200, { 'Content-Type': file[1] }).end(bytes);

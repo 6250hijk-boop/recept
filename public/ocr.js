@@ -15,15 +15,55 @@ export function parseReceipt(text) {
   return { store: store.slice(0, 100), purchaseDate, items: items.slice(0, 30) };
 }
 
-export async function recognizeReceipt(file, progress) {
-  if (!file.type.startsWith('image/') || file.size > 15 * 1024 * 1024) {
-    throw new Error('15MB 이하의 이미지 파일을 선택하세요.');
-  }
-  const { createWorker } = await import('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js');
-  const worker = await createWorker(['kor', 'eng'], 1, { logger: progress });
+async function prepareImage(file) {
+  const url = URL.createObjectURL(file);
   try {
-    const { data } = await worker.recognize(file);
+    const image = new Image();
+    image.src = url;
+    try {
+      await image.decode();
+    } catch {
+      throw new Error('사진을 열 수 없어요. 다시 촬영하거나 JPG 또는 PNG 사진을 선택하세요.');
+    }
+    const scale = Math.min(1, 2560 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d', { alpha: false });
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function recognizeReceipt(file, progress) {
+  if ((file.type && !file.type.startsWith('image/')) || file.size > 30 * 1024 * 1024) {
+    throw new Error('30MB 이하의 이미지 파일을 선택하세요.');
+  }
+  const image = await prepareImage(file);
+  const assets = new URL('./ocr-assets/', import.meta.url);
+  let worker;
+  try {
+    const { createWorker } = await import(new URL('tesseract.esm.min.js', assets).href);
+    worker = await createWorker(['kor', 'eng'], 1, {
+      workerPath: new URL('worker.min.js', assets).href,
+      corePath: assets.href,
+      langPath: assets.href,
+      workerBlobURL: false,
+      logger: progress,
+      errorHandler: () => {},
+    });
+  } catch {
+    throw new Error('글자 인식 도구를 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도하세요.');
+  }
+  try {
+    const { data } = await worker.recognize(image);
     return parseReceipt(data.text);
+  } catch {
+    throw new Error('사진에서 글자를 읽지 못했어요. 영수증을 밝은 곳에서 다시 촬영하세요.');
   } finally {
     await worker.terminate();
   }

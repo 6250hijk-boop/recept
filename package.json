@@ -2,5 +2,15 @@
   "name": "receipt-market-map",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "node --env-file-if-exists=.env.local scripts/dev.mjs", "test": "node --test" }
+  "scripts": {
+    "predev": "npm run build",
+    "build": "node scripts/prepare-ocr.mjs",
+    "dev": "node --env-file-if-exists=.env.local scripts/dev.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/kor": "1.0.0",
+    "tesseract.js": "6.0.1"
+  }
 }
