@@ -29,7 +29,7 @@ export default function AnalysisPage() {
       </div><p>각 증상 기록보다 2~48시간 앞선 식사를 비교해요. 현재 설정으로 연결된 관측 {weighted.length}건입니다.</p>
     </section>
     <section className="card"><h2>시차별 상관관계</h2><p>성분이나 음식별로 관측이 12건 이상이고 값에 변화가 있을 때 표시합니다.</p>
-      {correlations.length ? <div className="table-wrap"><table><thead><tr><th>음식·성분</th><th>가중 상관계수</th><th>관측</th><th>가장 큰 시차별 상관</th></tr></thead><tbody>{correlations.slice(0, 20).map(({ feature, r, n, lag }) => <tr key={feature}><th>{label(feature)}</th><td>{r.toFixed(2)}</td><td>{n}건</td><td>{lag ? Math.max(2, lag.lag - 6) + "–" + lag.lag + "시간 · " + lag.r.toFixed(2) + " (" + lag.n + "건)" : "—"}</td></tr>)}</tbody></table></div> : <p>아직 비교할 기록이 충분하지 않아요.</p>}
+      {correlations.length ? <div className="table-wrap" tabIndex={0} role="region" aria-label="시차별 상관관계 표"><table><thead><tr><th>음식·성분</th><th>가중 상관계수</th><th>관측</th><th>가장 큰 시차별 상관</th></tr></thead><tbody>{correlations.slice(0, 20).map(({ feature, r, n, lag }) => <tr key={feature}><th>{label(feature)}</th><td>{r.toFixed(2)}</td><td>{n}건</td><td>{lag ? Math.max(2, lag.lag - 6) + "–" + lag.lag + "시간 · " + lag.r.toFixed(2) + " (" + lag.n + "건)" : "—"}</td></tr>)}</tbody></table></div> : <p>아직 비교할 기록이 충분하지 않아요.</p>}
     </section>
     <section className="card"><h2>같은 주의 악화·비악화 비교</h2><p>한 주 안의 서로 다른 기록을 짝지어 비교합니다. 현재 상태 1~2점과 브리스톨 6~7단계, 또는 선택한 증상 있음이 악화 사건입니다.</p>
       {matched.length ? <ul className="history">{matched.map((item) => <li key={item.feature}><strong>{label(item.feature)}</strong><span>오즈비 {item.odds.toFixed(2)} · 차이가 있는 {item.pairs}쌍</span></li>)}</ul> : <p>비교 가능한 악화·비악화 기록 쌍이 부족하거나 선택한 항목이 이 분석에 해당하지 않아요.</p>}
