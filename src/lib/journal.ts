@@ -3,11 +3,14 @@ import { useSyncExternalStore } from "react";
 import type { MfdsSelection } from "./nutrition";
 
 export type Timed = { id: string; at: string };
-export type Status = Timed & { score: number; bristol?: number; amount?: number; urgency?: boolean; pain?: boolean; blood?: boolean; sleep?: number; stress?: number; water?: number };
+export type BowelDetails = { bristol?: number; amount?: number; urgency?: boolean; pain?: boolean; blood?: boolean };
+export type Bowel = Timed & BowelDetails & { bristol: number };
+export type Status = Timed & BowelDetails & { score: number; sleep?: number; stress?: number; water?: number };
 export const nutrients = { insoluble: "불용성 식이섬유 (g)", soluble: "수용성 식이섬유 (g)", fat: "지방 (g)", lactose: "유당 (0/1)", fodmap: "FODMAP (0–3)", spice: "매운맛 (0–3)", caffeine: "카페인 (mg)", alcohol: "알코올 (g)", sweetener: "당알코올·인공감미료 (0/1)" };
 export type Food = { name: string; quantity: string; nutrition?: Partial<Record<keyof typeof nutrients, number>>; preparation?: string; nutritionSource?: MfdsSelection };
 type Journal = {
   states: Status[];
+  bowels: Bowel[];
   weights: (Timed & { tenths: number })[];
   medicines: (Timed & { name: string })[];
   doses: (Timed & { medicineId: string })[];
@@ -15,7 +18,7 @@ type Journal = {
 };
 const key = "ibd-journal-v1";
 const change = "ibd-journal-change";
-const empty: Journal = { states: [], weights: [], medicines: [], doses: [], meals: [] };
+const empty: Journal = { states: [], bowels: [], weights: [], medicines: [], doses: [], meals: [] };
 let cachedRaw: string | null = null;
 let cached = empty;
 function snapshot() {

@@ -22,7 +22,8 @@ npm run dev
 | 위치 | 기능 |
 | --- | --- |
 | `src/app/page.tsx`와 `src/app/dashboard/` | 메인 요약과 7일·30일 체중 그래프 |
-| `src/app/status/` | 1~6점 기분, 오늘 점수별 횟수, 1일·3일 평균과 배변 기록 |
+| `src/app/status/` | 1~6점 기분, 오늘 점수별 횟수와 1일·3일 평균 |
+| `src/app/bowel/` | 대변 형태, 양, 긴박감, 복통·혈변과 날짜·시간 |
 | `src/app/food/` | 음식 챗봇, 음성 입력, 수량 확인 및 영양 정보 |
 | `src/app/weight/` | 체중 기록과 ±0.1·±0.5kg 조정 |
 | `src/app/medication/` | 약 등록, 약별 복용 버튼과 마지막 복용 시각 |

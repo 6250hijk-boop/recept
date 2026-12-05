@@ -4,7 +4,8 @@ import { scores, time, useJournal } from "@/lib/journal";
 import { WeightChart } from "./dashboard/WeightChart";
 
 const tabs = [
-  ["/status", "♥", "현재 상태", "기분과 배변"],
+  ["/status", "♥", "현재 상태", "기분과 생활 요인"],
+  ["/bowel", "≋", "대변 상태", "배변 형태와 증상"],
   ["/food", "◒", "음식", "음성·텍스트 기록"],
   ["/weight", "↗", "체중", "kg 단위 기록"],
   ["/medication", "✚", "복약", "약별 복용 기록"],

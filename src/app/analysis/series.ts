@@ -1,5 +1,6 @@
-import { nutrients, type Food, type Status, type Timed } from "../../lib/journal";
+import { nutrients, type Bowel, type Food, type Status, type Timed } from "../../lib/journal";
 import { correlation, type Sample } from "./model";
+import { bowelObservations } from "../../lib/bowel";
 import { mfdsLabels, scaleNutrition } from "../../lib/nutrition";
 const hour = 3_600_000;
 export const outcomes = { score: "현재 상태 악화", bristol: "브리스톨 단계", frequency: "6시간 내 기록한 배변 횟수", amount: "배변 양", urgency: "긴박감", pain: "복통", blood: "혈변" };
@@ -45,7 +46,41 @@ function weekOf(at: number) {
   return +day;
 }
 
-export function analyze(states: Status[], meals: Meal[], doses: Timed[], outcome: Outcome, center: number, spread: number, now: number) {
+function outcomeRows(states: Status[], bowels: Bowel[], outcome: Outcome, now: number) {
+  if (outcome === "score") {
+    return [...states].reverse().map((state) => ({ at: Date.parse(state.at), y: 7 - state.score, state }));
+  }
+
+  const observations = bowelObservations(states, bowels);
+  if (outcome === "frequency") {
+    const binSize = 6 * hour;
+    const bins = new Map<number, number>();
+    const binAt = (at: string) => Math.floor(Date.parse(at) / binSize) * binSize;
+    for (const entry of states) bins.set(binAt(entry.at), 0);
+    for (const entry of observations) {
+      if (!entry.isEvent) continue;
+      const bin = binAt(entry.at);
+      bins.set(bin, (bins.get(bin) ?? 0) + 1);
+    }
+    return [...bins].sort(([a], [b]) => a - b)
+      .filter(([at]) => at + binSize <= now)
+      .map(([at, y]) => ({ at, y, state: undefined }));
+  }
+
+  const context = states.filter((state) => [state.sleep, state.stress, state.water].some((value) => value !== undefined));
+  return observations.reverse().flatMap((entry) => {
+    const value = entry[outcome];
+    if (value === undefined) return [];
+    const at = Date.parse(entry.at);
+    const state = context.find((state) => {
+      const elapsed = at - Date.parse(state.at);
+      return elapsed >= 0 && elapsed <= 24 * hour;
+    });
+    return [{ at, y: Number(value), state }];
+  });
+}
+
+export function analyze(states: Status[], bowels: Bowel[], meals: Meal[], doses: Timed[], outcome: Outcome, center: number, spread: number, now: number) {
   const foodNames = [...new Set(meals.flatMap((meal) => meal.items.map((item) => "food:" + item.name.toLowerCase())))];
   const preparation = [...new Set(meals.flatMap((meal) => meal.items.flatMap((item) => item.preparation ? ["prep:" + item.preparation] : [])))];
   const categories = [...foodNames, ...preparation];
@@ -55,25 +90,11 @@ export function analyze(states: Status[], meals: Meal[], doses: Timed[], outcome
   const binary: Sample[] = [];
   const byLag = lags.map((lag) => ({ lag, rows: [] as Sample[] }));
   const mealTimes = meals.map((meal) => ({ at: Date.parse(meal.at), items: meal.items }));
-  const bowelTimes = states.filter((entry) => entry.bristol !== undefined).map((entry) => Date.parse(entry.at));
-  const seenBins = new Set<number>();
-  for (const state of [...states].reverse()) {
-    let at = Date.parse(state.at);
-    let y: number | undefined;
-    if (outcome === "frequency") {
-      const bin = Math.floor(at / (6 * hour)) * (6 * hour);
-      if (seenBins.has(bin) || bin + 6 * hour > now) continue;
-      seenBins.add(bin);
-      at = bin;
-      y = bowelTimes.filter((t) => t >= bin && t < bin + 6 * hour).length;
-    } else if (outcome === "score") y = 7 - state.score;
-    else if (outcome === "amount" || outcome === "bristol") y = state[outcome];
-    else if (state[outcome] !== undefined) y = Number(state[outcome]);
-    if (y === undefined) continue;
+  for (const { at, y, state } of outcomeRows(states, bowels, outcome, now)) {
     const nearby = mealTimes.map((meal) => ({ lag: (at - meal.at) / hour, items: meal.items })).filter((meal) => meal.lag >= 2 && meal.lag <= 48);
     if (!nearby.length) continue;
     const x = exposure(nearby, (lag) => Math.exp(-((lag - center) ** 2) / (2 * spread ** 2)), categories);
-    for (const [key, value] of Object.entries({ 수면: state.sleep, 스트레스: state.stress, 수분: state.water })) {
+    for (const [key, value] of Object.entries({ 수면: state?.sleep, 스트레스: state?.stress, 수분: state?.water })) {
       if (value !== undefined && outcome !== "frequency") x[key] = value;
     }
     x["복약 횟수"] = doses.filter((dose) => {
