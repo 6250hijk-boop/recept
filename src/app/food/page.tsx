@@ -5,6 +5,7 @@ import { record, time, useJournal, type Food } from "@/lib/journal";
 import { command, parseMeal } from "./parse";
 import { NutritionValues } from "./NutritionLookup";
 import { FoodConfirmation, makeDraft, type FoodDraft } from "./FoodConfirmation";
+import { foodQuantity } from "./quantity";
 
 type Speech = {
   lang: string;
@@ -42,7 +43,7 @@ export default function FoodPage() {
     setSaving(true);
     try {
       const items = draft.map(({ name, quantity, nutrition, preparation, nutritionSource }) =>
-        ({ name: name.trim(), quantity: quantity.trim(), nutrition, preparation, nutritionSource }));
+        ({ name: name.trim(), quantity: foodQuantity(quantity), nutrition, preparation, nutritionSource }));
       await record("meals", { original, items });
       setDraft([]);
       setOriginal("");

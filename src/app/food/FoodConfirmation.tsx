@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { nutrients, type Food } from "@/lib/journal";
 import { NutritionLookup } from "./NutritionLookup";
+import { defaultFoodQuantity, foodQuantity } from "./quantity";
 
 export type FoodDraft = Food & { draftId: string };
-export const makeDraft = (item: Food): FoodDraft => ({ ...item, draftId: crypto.randomUUID() });
+export const makeDraft = (item: Food): FoodDraft => ({ ...item, quantity: foodQuantity(item.quantity), draftId: crypto.randomUUID() });
 
 type Props = {
   items: FoodDraft[];
@@ -27,7 +28,7 @@ export function FoodConfirmation({ items, disabled, onUpdate, onRemove, onAdd, o
       <thead><tr><th scope="col">음식</th><th scope="col">수량</th><th scope="col" aria-label="삭제" /></tr></thead>
       <tbody>{items.map((item, index) => <tr key={item.draftId}>
         <td><input aria-label={`음식 ${index + 1} 이름`} value={item.name} onChange={(event) => onUpdate(item.draftId, { name: event.target.value, nutritionSource: undefined })} /></td>
-        <td><input aria-label={`음식 ${index + 1} 수량`} value={item.quantity} placeholder="미입력" onChange={(event) => onUpdate(item.draftId, { quantity: event.target.value, nutritionSource: undefined })} /></td>
+        <td><input aria-label={`음식 ${index + 1} 수량`} value={item.quantity} placeholder={defaultFoodQuantity} onChange={(event) => onUpdate(item.draftId, { quantity: event.target.value, nutritionSource: undefined })} /></td>
         <td><button type="button" className="remove-food" aria-label={`음식 ${index + 1} 삭제`} onClick={() => onRemove(item.draftId)}><span aria-hidden="true">×</span></button></td>
       </tr>)}</tbody>
     </table>
@@ -45,7 +46,7 @@ export function FoodConfirmation({ items, disabled, onUpdate, onRemove, onAdd, o
           </option>)}
         </select>
       </label>
-      <NutritionLookup key={selected.draftId + ":" + selected.name} name={selected.name} quantity={selected.quantity}
+      <NutritionLookup key={JSON.stringify([selected.draftId, selected.name, selected.quantity])} name={selected.name} quantity={selected.quantity}
         selection={selected.nutritionSource} onChange={(nutritionSource) => onUpdate(selected.draftId, { nutritionSource })} />
       <details><summary>영양성분 직접 입력 · 조리 형태</summary><div className="field-grid">
         {Object.entries(nutrients).map(([rawKey, label]) => {

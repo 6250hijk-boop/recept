@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatNutrient, mfdsLabels, readMeasure, scaleNutrition, type MfdsFood, type MfdsSelection } from "@/lib/nutrition";
+import { formatNutrient, mfdsLabels, scaleNutrition, type MfdsFood, type MfdsSelection } from "@/lib/nutrition";
+
+import { lookupPortion } from "./quantity";
 
 export function NutritionValues({ selection }: { selection: MfdsSelection }) {
   const values = scaleNutrition(selection);
@@ -64,8 +66,8 @@ export function NutritionLookup({ name, quantity, selection, onChange }: {
   }
 
   function select(food: MfdsFood) {
-    const measure = readMeasure(quantity);
-    setAmount(measure?.unit === food.basis.unit ? String(measure.amount) : "");
+    const portion = lookupPortion(quantity, food);
+    setAmount(portion === undefined ? "" : String(portion));
     setCandidate(food);
   }
 
