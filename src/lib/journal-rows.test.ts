@@ -1,0 +1,25 @@
+import { expect, it } from "vitest";
+import { emptyJournal, journalFromRows, journalRows, mergeRows, toRow } from "./journal-rows";
+
+const early = "2026-09-03T08:00:00.000Z";
+const late = "2026-09-03T12:00:00.000Z";
+
+it("기존 기록의 ID, 시각과 약·복용 기록의 연결을 보존한다", () => {
+  const source = {
+    ...emptyJournal,
+    states: [{ id: "status", at: early, score: 4, bristol: 3 }],
+    medicines: [{ id: "medicine", at: early, name: "약" }],
+    doses: [{ id: "dose", at: late, medicineId: "medicine" }],
+    meals: [{ id: "meal", at: late, items: [{ name: "카레", quantity: "1인분" }], original: "카레" }],
+  };
+  const rows = journalRows(source);
+  expect(journalFromRows(mergeRows(rows, rows))).toEqual(source);
+  expect(rows.find((row) => row.kind === "doses")?.payload).toEqual({ medicineId: "medicine" });
+});
+
+it("원격 기록과 대기 기록을 합칠 때 같은 ID를 중복하지 않고 최신순으로 표시한다", () => {
+  const first = toRow("weights", { id: "first", at: early });
+  const second = toRow("weights", { id: "second", at: late });
+  const rows = mergeRows([first], [second, { ...first, recorded_at: late }]);
+  expect(journalFromRows(rows).weights.map(({ id, at }) => [id, at])).toEqual([["second", late], ["first", early]]);
+});

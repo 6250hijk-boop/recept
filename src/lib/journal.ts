@@ -1,6 +1,8 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import type { MfdsSelection } from "./nutrition";
+import { accountForRecord, getAccountJournal, journalChange, queueRows, subscribeJournal, syncNow } from "./cloud-journal";
+import { emptyJournal, journalRows, toRow, withStorageLock } from "./journal-rows";
 
 export type Timed = { id: string; at: string };
 export type BowelDetails = { bristol?: number; amount?: number; urgency?: boolean; pain?: boolean; blood?: boolean };
@@ -8,7 +10,7 @@ export type Bowel = Timed & BowelDetails & { bristol: number };
 export type Status = Timed & BowelDetails & { score: number; sleep?: number; stress?: number; water?: number };
 export const nutrients = { insoluble: "불용성 식이섬유 (g)", soluble: "수용성 식이섬유 (g)", fat: "지방 (g)", lactose: "유당 (0/1)", fodmap: "FODMAP (0–3)", spice: "매운맛 (0–3)", caffeine: "카페인 (mg)", alcohol: "알코올 (g)", sweetener: "당알코올·인공감미료 (0/1)" };
 export type Food = { name: string; quantity: string; nutrition?: Partial<Record<keyof typeof nutrients, number>>; preparation?: string; nutritionSource?: MfdsSelection };
-type Journal = {
+export type Journal = {
   states: Status[];
   bowels: Bowel[];
   weights: (Timed & { tenths: number })[];
@@ -16,43 +18,61 @@ type Journal = {
   doses: (Timed & { medicineId: string })[];
   meals: (Timed & { items: Food[]; original: string })[];
 };
+
 const key = "ibd-journal-v1";
-const change = "ibd-journal-change";
-const empty: Journal = { states: [], bowels: [], weights: [], medicines: [], doses: [], meals: [] };
 let cachedRaw: string | null = null;
-let cached = empty;
-function snapshot() {
+let cached = emptyJournal;
+
+function localSnapshot() {
   const raw = localStorage.getItem(key);
   if (raw !== cachedRaw) {
-    cached = raw ? { ...empty, ...JSON.parse(raw) } : empty;
+    cached = raw ? { ...emptyJournal, ...JSON.parse(raw) } : emptyJournal;
     cachedRaw = raw;
   }
   return cached;
 }
-function subscribe(update: () => void) {
-  window.addEventListener(change, update);
-  window.addEventListener("storage", update);
-  return () => {
-    window.removeEventListener(change, update);
-    window.removeEventListener("storage", update);
-  };
+
+function snapshot() {
+  return getAccountJournal() ?? localSnapshot();
 }
-export const useJournal = () => useSyncExternalStore(subscribe, () => {
-  try { return snapshot(); } catch { return empty; }
-}, () => empty);
+
+export const useJournal = () => useSyncExternalStore(subscribeJournal, () => {
+  try { return snapshot(); } catch { return emptyJournal; }
+}, () => emptyJournal);
+
+export const useLocalRecordCount = () => useSyncExternalStore(subscribeJournal, () => {
+  try { return Object.values(localSnapshot()).reduce((sum, list) => sum + list.length, 0); }
+  catch { return 0; }
+}, () => 0);
+
+export async function importLocalRecords() {
+  const account = accountForRecord();
+  if (!account) throw new Error("계정에 로그인해 주세요.");
+  const rows = journalRows(localSnapshot());
+  if (!rows.length) return true;
+  await queueRows(rows, account);
+  if (account !== accountForRecord()) return false;
+  return syncNow();
+}
+
 export async function record<K extends keyof Journal>(list: K, data: Omit<Journal[K][number], keyof Timed>) {
-  function save() {
+  const account = accountForRecord();
+  await withStorageLock(key, async () => {
+    if (account !== accountForRecord()) throw new Error("Journal account changed");
     const journal = snapshot();
     if (list === "medicines" && "name" in data && journal.medicines.some((item) => item.name.toLowerCase() === String(data.name).toLowerCase())) {
       throw new Error("이미 추가한 약이에요.");
     }
     const entry = { ...data, id: crypto.randomUUID(), at: new Date().toISOString() };
+    if (account) {
+      await queueRows([toRow(list, entry)], account);
+      return;
+    }
     localStorage.setItem(key, JSON.stringify({ ...journal, [list]: [entry, ...journal[list]] }));
-    window.dispatchEvent(new Event(change));
-  }
-  if (navigator.locks) await navigator.locks.request(key, save);
-  else save();
+    window.dispatchEvent(new Event(journalChange));
+  });
 }
+
 export const time = (at: string) => new Date(at).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
 function subscribeClock(update: () => void) {
   const timer = window.setInterval(update, 15_000);
