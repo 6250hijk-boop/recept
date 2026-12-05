@@ -1,16 +1,26 @@
 {
-  "name": "receipt-market-map",
+  "name": "ibd-journal",
+  "version": "0.1.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "predev": "npm run build",
-    "build": "node scripts/prepare-ocr.mjs",
-    "dev": "node --env-file-if-exists=.env.local scripts/dev.mjs",
-    "test": "node --test"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint src eslint.config.mjs next.config.ts",
+    "test": "vitest run src"
   },
   "dependencies": {
-    "@tesseract.js-data/eng": "1.0.0",
-    "@tesseract.js-data/kor": "1.0.0",
-    "tesseract.js": "6.0.1"
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "typescript": "^5",
+    "vitest": "^5.1.1"
   }
 }

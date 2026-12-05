@@ -1,6 +1,9 @@
 .env
 .env.*
-!.env.example
 .vercel/
 node_modules/
-public/ocr-assets/
+.next/
+out/
+coverage/
+next-env.d.ts
+*.tsbuildinfo
