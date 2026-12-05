@@ -1,4 +1,5 @@
 import { recognizeReceipt } from './ocr.js';
+import { geminiPrompt, parseGeminiReceipt } from './receipt-import.js';
 
 const el = id => document.getElementById(id);
 function node(tag, value, className) {
@@ -304,6 +305,50 @@ const capture = el('capture-photo');
 const photoInput = el('photo');
 let cameraRequest = 0;
 
+function fillReceipt(result) {
+  if (result.store && !selectedStore && !el('store-query').value) el('store-query').value = result.store;
+  if (result.purchaseDate && !el('purchase-date').value) el('purchase-date').value = result.purchaseDate;
+  const rows = [...el('items').children];
+  if (rows.length === 1 && [...rows[0].querySelectorAll('input')].every(field => !field.value)) rows[0].remove();
+  const items = result.items.slice(0, 30 - el('items').childElementCount);
+  items.forEach(addItem);
+  return items.length;
+}
+
+el('copy-gemini-prompt').addEventListener('click', async () => {
+  const status = el('gemini-status');
+  try {
+    await navigator.clipboard.writeText(geminiPrompt);
+    status.textContent = '요청 문구를 복사했어요.';
+  } catch {
+    const prompt = el('gemini-prompt');
+    prompt.value = geminiPrompt;
+    prompt.hidden = false;
+    prompt.focus();
+    prompt.select();
+    status.textContent = '선택된 문구를 복사해 Gemini에 붙여넣으세요.';
+  }
+});
+
+el('import-gemini').addEventListener('click', () => {
+  const input = el('gemini-result');
+  const status = el('gemini-status');
+  try {
+    const result = parseGeminiReceipt(input.value);
+    const added = fillReceipt(result);
+    if (!added) {
+      status.textContent = '상품은 최대 30개까지 입력할 수 있어요.';
+      return;
+    }
+    input.value = '';
+    status.textContent = '상품 ' + added + '개를 추가했어요. ' +
+      (added < result.items.length ? '30개 한도 때문에 일부를 제외했어요. ' : '') +
+      '가격과 규격을 확인하고 마트 지점을 선택하세요.';
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
+
 async function readReceiptPhoto(file) {
   photoButtons.forEach(button => { button.disabled = true; });
   el('ocr-status').textContent = '인식 도구를 준비하고 있어요.';
@@ -311,16 +356,10 @@ async function readReceiptPhoto(file) {
     const result = await recognizeReceipt(file, update => {
       if (update.status === 'recognizing text') el('ocr-status').textContent = '글자 인식 중 ' + Math.round(update.progress * 100) + '%';
     });
-    if (result.store && !selectedStore && !el('store-query').value) el('store-query').value = result.store;
-    if (result.purchaseDate && !el('purchase-date').value) el('purchase-date').value = result.purchaseDate;
-    if (result.items.length) {
-      const rows = [...el('items').children];
-      if (rows.length === 1 && [...rows[0].querySelectorAll('input')].every(field => !field.value)) rows[0].remove();
-      result.items.forEach(addItem);
-    }
-    el('ocr-status').textContent = result.items.length
-      ? '상품 후보 ' + result.items.length + '개를 찾았어요. 지점, 규격, 수량과 할인 조건을 확인하고 실제 비교할 가격을 입력하세요.'
-      : '상품과 가격을 짝짓지 못했어요. 다시 촬영하거나 직접 입력하세요.';
+    const added = result.items.length ? fillReceipt(result) : 0;
+    el('ocr-status').textContent = added
+      ? '상품 후보 ' + added + '개를 추가했어요. 지점, 규격, 수량과 할인 조건을 확인하고 실제 비교할 가격을 입력하세요.'
+      : result.items.length ? '상품은 최대 30개까지 입력할 수 있어요.' : '상품과 가격을 짝짓지 못했어요. 다시 촬영하거나 직접 입력하세요.';
   } catch (error) { el('ocr-status').textContent = '인식 실패 · ' + error.message + ' 직접 입력할 수 있어요.'; }
   finally {
     photoButtons.forEach(button => { button.disabled = false; });
