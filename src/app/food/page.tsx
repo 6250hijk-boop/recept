@@ -104,7 +104,7 @@ export default function FoodPage() {
   }
 
   return <>
-    <Heading title="음식 기록">말하거나 입력한 음식과 수량을 확인한 뒤 저장하세요.</Heading>
+    <Heading title="음식 기록">음식은 띄어 말해도 항목별로 나눠요. 여러 단어로 된 이름은 쉼표로 구분하거나 큰따옴표로 묶어 입력할 수 있어요.</Heading>
     <section className="card">
       <div className="chat" role="log" aria-label="음식 기록 대화">
         <p className="bot">무엇을 먹었나요?</p>
@@ -129,7 +129,7 @@ export default function FoodPage() {
         <div className="actions"><button onClick={() => setDraft((previous) => [...previous, makeDraft({ name: "", quantity: "" })])}>음식 추가</button><button onClick={() => handle("다시")}>다시 말하기</button><button className="primary" disabled={draft.some((item) => !item.name.trim())} onClick={() => void confirm()}>맞아요 · 저장</button></div>
       </fieldset>}
       <form className="composer" onSubmit={(event) => { event.preventDefault(); handle(input); }}>
-        <label>음식 또는 확인 답변<input value={input} disabled={listening || saving} onChange={(event) => setInput(event.target.value)} placeholder="커피 한 잔, 오믈렛 하나, 김치, 카레" /></label>
+        <label>음식 또는 확인 답변<input value={input} disabled={listening || saving} onChange={(event) => setInput(event.target.value)} placeholder="카레 물 도너츠 또는 카레 150g, 물 200mL" /></label>
         <button type="button" disabled={saving} onClick={listening ? () => speech.current?.abort() : listen}>{listening ? "음성 입력 중지" : "음성 입력"}</button>
         <button className="primary" disabled={!input.trim() || listening || saving}>보내기</button>
       </form>
