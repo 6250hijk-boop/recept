@@ -186,6 +186,16 @@ details .field-grid { margin-block: .45rem .75rem; }
 .draft { margin-block: 1rem; }
 .food-row { padding: .8rem; border: 1px solid var(--line); border-radius: .7rem; margin-bottom: .55rem; }
 .food-row > button { margin-top: .55rem; }
+.nutrition-lookup > p { margin-top: .6rem; }
+.nutrition-results { padding: 0; margin: .65rem 0; list-style: none; display: grid; gap: .45rem; }
+.nutrition-results button { width: 100%; display: grid; justify-items: start; text-align: left; }
+.nutrition-selection { display: grid; gap: .65rem; margin-block: .6rem; padding: .75rem; border-radius: .65rem; background: var(--paper); }
+.nutrition-selection > button { justify-self: start; }
+.nutrition-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: .5rem; margin: .6rem 0; }
+.nutrition-values > div { padding: .45rem; border: 1px solid var(--line); border-radius: .5rem; }
+.nutrition-values dt { color: var(--muted); font-size: .875rem; }
+.nutrition-values dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.saved-nutrition { flex-basis: 100%; margin-top: 0; }
 .composer { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; margin-top: 1rem; }
 .composer label { flex: 1 1 14rem; }
 .table-wrap { overflow-x: auto; margin-top: .7rem; }
@@ -212,4 +222,3 @@ td { font-variant-numeric: tabular-nums; }
   .field-grid { grid-template-columns: minmax(0, 1fr); }
   .actions > button { flex-grow: 1; }
 }
-

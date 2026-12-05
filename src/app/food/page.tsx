@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { Feedback, Heading, History } from "@/components/JournalUI";
 import { nutrients, record, time, useJournal, type Food } from "@/lib/journal";
 import { command, parseMeal } from "./parse";
+import { NutritionLookup, NutritionValues } from "./NutritionLookup";
+
+type FoodDraft = Food & { draftId: string };
+const makeDraft = (item: Food): FoodDraft => ({ ...item, draftId: crypto.randomUUID() });
 
 type Speech = {
   lang: string;
@@ -17,7 +21,7 @@ type SpeechWindow = Window & { SpeechRecognition?: new () => Speech; webkitSpeec
 export default function FoodPage() {
   const { meals } = useJournal();
   const [input, setInput] = useState("");
-  const [draft, setDraft] = useState<Food[]>([]);
+  const [draft, setDraft] = useState<FoodDraft[]>([]);
   const [original, setOriginal] = useState("");
   const [messages, setMessages] = useState<{ who: "user" | "bot"; text: string }[]>([]);
   const [feedback, setFeedback] = useState("");
@@ -39,7 +43,9 @@ export default function FoodPage() {
     if (saving || !draft.length || draft.some((item) => !item.name.trim())) return;
     setSaving(true);
     try {
-      await record("meals", { original, items: draft.map((item) => ({ ...item, name: item.name.trim(), quantity: item.quantity.trim() })) });
+      const items = draft.map(({ name, quantity, nutrition, preparation, nutritionSource }) =>
+        ({ name: name.trim(), quantity: quantity.trim(), nutrition, preparation, nutritionSource }));
+      await record("meals", { original, items });
       setDraft([]);
       setOriginal("");
       bot("음식을 기록했어요. 또 무엇을 먹었나요?");
@@ -66,7 +72,7 @@ export default function FoodPage() {
       return;
     }
     setOriginal(value);
-    setDraft(parseMeal(value));
+    setDraft(parseMeal(value).map(makeDraft));
     bot("아래 음식과 수량이 맞나요? 수정하거나 다시 말할 수 있어요.");
   }
 
@@ -105,9 +111,10 @@ export default function FoodPage() {
         {messages.map((item, i) => <p className={item.who} key={i}>{item.text}</p>)}
       </div>
       {!!draft.length && <fieldset disabled={saving || listening} className="draft"><legend>음식과 수량 확인</legend>
-        {draft.map((item, i) => <div className="food-row" key={i}>
-          <div className="field-grid"><label>음식 {i + 1}<input value={item.name} onChange={(event) => update(i, { name: event.target.value })} /></label><label>수량<input value={item.quantity} placeholder="미입력" onChange={(event) => update(i, { quantity: event.target.value })} /></label></div>
-          <details><summary>영양 성분·조리 형태 (선택)</summary><div className="field-grid">
+        {draft.map((item, i) => <div className="food-row" key={item.draftId}>
+          <div className="field-grid"><label>음식 {i + 1}<input value={item.name} onChange={(event) => update(i, { name: event.target.value, nutritionSource: undefined })} /></label><label>수량<input value={item.quantity} placeholder="미입력" onChange={(event) => update(i, { quantity: event.target.value, nutritionSource: undefined })} /></label></div>
+          <NutritionLookup key={item.name} name={item.name} quantity={item.quantity} selection={item.nutritionSource} onChange={(nutritionSource) => update(i, { nutritionSource })} />
+          <details><summary>영양성분 직접 입력 · 조리 형태 (선택)</summary><div className="field-grid">
             {Object.entries(nutrients).map(([rawKey, label]) => {
               const key = rawKey as keyof typeof nutrients;
               const max = key === "lactose" || key === "sweetener" ? 1 : key === "fodmap" || key === "spice" ? 3 : undefined;
@@ -119,7 +126,7 @@ export default function FoodPage() {
             <label>조리 형태<select value={item.preparation ?? ""} onChange={(event) => update(i, { preparation: event.target.value || undefined })}><option value="">선택 안 함</option>{["생식", "튀김", "삶음·찜", "구이", "가공식품", "기타"].map((label) => <option key={label}>{label}</option>)}</select></label>
           </div></details><button type="button" onClick={() => setDraft((previous) => previous.filter((_, index) => index !== i))}>음식 {i + 1} 삭제</button>
         </div>)}
-        <div className="actions"><button onClick={() => setDraft((previous) => [...previous, { name: "", quantity: "" }])}>음식 추가</button><button onClick={() => handle("다시")}>다시 말하기</button><button className="primary" disabled={draft.some((item) => !item.name.trim())} onClick={() => void confirm()}>맞아요 · 저장</button></div>
+        <div className="actions"><button onClick={() => setDraft((previous) => [...previous, makeDraft({ name: "", quantity: "" })])}>음식 추가</button><button onClick={() => handle("다시")}>다시 말하기</button><button className="primary" disabled={draft.some((item) => !item.name.trim())} onClick={() => void confirm()}>맞아요 · 저장</button></div>
       </fieldset>}
       <form className="composer" onSubmit={(event) => { event.preventDefault(); handle(input); }}>
         <label>음식 또는 확인 답변<input value={input} disabled={listening || saving} onChange={(event) => setInput(event.target.value)} placeholder="커피 한 잔, 오믈렛 하나, 김치, 카레" /></label>
@@ -128,6 +135,12 @@ export default function FoodPage() {
       </form>
       <Feedback message={feedback} />
     </section>
-    <History empty={!meals.length}>{meals.slice(0, 20).map((meal) => <li key={meal.id}><span>{meal.items.map((item) => [item.name, item.quantity].filter(Boolean).join(" ")).join(", ")}</span><time dateTime={meal.at}>{time(meal.at)}</time></li>)}</History>
+    <History empty={!meals.length}>{meals.slice(0, 20).map((meal) => <li key={meal.id}><span>{meal.items.map((item) => [item.name, item.quantity].filter(Boolean).join(" ")).join(", ")}</span><time dateTime={meal.at}>{time(meal.at)}</time>
+      {meal.items.some((item) => item.nutritionSource) && <details className="saved-nutrition"><summary>연결한 식품과 영양성분</summary>
+        {meal.items.flatMap((item, i) => item.nutritionSource ? [<div key={i}>
+          <p><strong>{item.nutritionSource.food.name}</strong> · 섭취량 {item.nutritionSource.consumed.amount}{item.nutritionSource.consumed.unit}</p>
+          <NutritionValues selection={item.nutritionSource} />
+        </div>] : [])}
+      </details>}</li>)}</History>
   </>;
 }

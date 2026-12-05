@@ -1,10 +1,12 @@
-import { nutrients, type Food, type Status, type Timed } from "@/lib/journal";
+import { nutrients, type Food, type Status, type Timed } from "../../lib/journal";
 import { correlation, type Sample } from "./model";
+import { mfdsLabels, scaleNutrition } from "../../lib/nutrition";
 const hour = 3_600_000;
 export const outcomes = { score: "현재 상태 악화", bristol: "브리스톨 단계", frequency: "6시간 내 기록한 배변 횟수", amount: "배변 양", urgency: "긴박감", pain: "복통", blood: "혈변" };
 export type Outcome = keyof typeof outcomes;
 type Meal = Timed & { items: Food[] };
-const nutrientKeys = Object.keys(nutrients) as (keyof typeof nutrients)[];
+const nutrientLabels = { ...nutrients, ...mfdsLabels };
+const nutrientKeys = Object.keys(nutrientLabels) as (keyof typeof nutrientLabels)[];
 
 function exposure(items: { lag: number; items: Food[] }[], weight: (lag: number) => number, names: string[]) {
   const values: Sample["x"] = Object.fromEntries(names.map((name) => [name, 0]));
@@ -19,8 +21,12 @@ function exposure(items: { lag: number; items: Food[] }[], weight: (lag: number)
         const method = "prep:" + item.preparation;
         values[method] = (values[method] ?? 0) + w;
       }
+      const amounts = {
+        ...(item.nutritionSource ? scaleNutrition(item.nutritionSource) : {}),
+        ...Object.fromEntries(Object.entries(item.nutrition ?? {}).filter(([, value]) => value !== undefined)),
+      };
       for (const key of nutrientKeys) {
-        const value = item.nutrition?.[key];
+        const value = amounts[key as keyof typeof amounts];
         if (value === undefined) unknown.add(key);
         else values[key] = (values[key] ?? 0) + w * value;
       }
@@ -102,5 +108,5 @@ export function analyze(states: Status[], meals: Meal[], doses: Timed[], outcome
 }
 
 export function label(feature: string) {
-  return nutrients[feature as keyof typeof nutrients] ?? feature.replace(/^(food|prep):/, "");
+  return nutrientLabels[feature as keyof typeof nutrientLabels] ?? feature.replace(/^(food|prep):/, "");
 }
