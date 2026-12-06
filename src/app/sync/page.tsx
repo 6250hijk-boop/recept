@@ -51,7 +51,7 @@ export default function SyncPage() {
           <button type="button" disabled={working || syncing} onClick={() => void run(async () =>
             await syncNow() ? "최신 기록을 불러왔어요." : "동기화하지 못했어요. 연결을 확인해 주세요.")}>지금 동기화</button>
           <button type="button" disabled={working} onClick={() => void run(async () => {
-            if (pending && !(await syncNow())) return "보내기 대기 기록이 있어요. 동기화 후 로그아웃해 주세요.";
+            if (pending && !window.confirm("동기화 대기 중인 변경은 이 브라우저에 남아요. 로그아웃하시겠습니까?")) return "";
             const { error } = await supabase().auth.signOut({ scope: "local" });
             if (error) throw error;
             setConfirmImport(false);

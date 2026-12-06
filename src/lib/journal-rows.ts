@@ -9,21 +9,40 @@ export function toRow(kind: JournalKind, { id, at, ...payload }: Timed): Journal
   return { id, kind, recorded_at: at, payload };
 }
 
+export function removedRow(kind: JournalKind, entry: Timed, onlyBowel = false): JournalRow {
+  if (!onlyBowel) return { id: entry.id, kind, recorded_at: new Date(0).toISOString(), payload: { _deleted: true } };
+  const row = toRow(kind, entry);
+  for (const field of ["bristol", "amount", "urgency", "pain", "blood"]) delete row.payload[field];
+  row.payload._bowelDeleted = true;
+  return row;
+}
+
+export function rowChange(row: JournalRow) {
+  if (row.payload._deleted === true) return 2;
+  if (row.payload._bowelDeleted === true) return 1;
+  return 0;
+}
+
 export function journalRows(journal: Journal): JournalRow[] {
   return kinds.flatMap((kind) => journal[kind].map((entry) => toRow(kind, entry)));
 }
 
 export function mergeRows(first: JournalRow[], second: JournalRow[]) {
   const rows = new Map(first.map((row) => [row.id, row]));
-  for (const row of second) if (!rows.has(row.id)) rows.set(row.id, row);
+  for (const row of second) {
+    const previous = rows.get(row.id);
+    if (!previous || rowChange(row) > rowChange(previous)) rows.set(row.id, row);
+  }
   return [...rows.values()];
 }
 
 export function journalFromRows(rows: JournalRow[]): Journal {
   const journal = Object.fromEntries(kinds.map((kind) => [kind, [] as Timed[]])) as Record<JournalKind, Timed[]>;
   for (const row of rows) {
-    if (!Object.hasOwn(journal, row.kind)) continue;
-    journal[row.kind].push({ ...row.payload, id: row.id, at: row.recorded_at });
+    if (!Object.hasOwn(journal, row.kind) || rowChange(row) === 2) continue;
+    const payload = { ...row.payload };
+    delete payload._bowelDeleted;
+    journal[row.kind].push({ ...payload, id: row.id, at: row.recorded_at });
   }
   for (const kind of kinds) {
     journal[kind].sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id));

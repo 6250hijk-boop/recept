@@ -4,6 +4,7 @@ import { Heading } from "@/components/JournalUI";
 import { useClock, useJournal } from "@/lib/journal";
 import { forestShap, matchedOdds } from "./model";
 import { analyze, label, outcomes, type Outcome } from "./series";
+import { FoodPatterns } from "./FoodPatternSummary";
 
 type Correlation = ReturnType<typeof analyze>["correlations"][number];
 type BowelOutcome = Exclude<Outcome, "score">;
@@ -27,6 +28,8 @@ export default function AnalysisPage() {
   const frequencyTime = bowelOutcome === "frequency" ? now : 0;
   const status = useMemo(() => analyze(states, bowels, meals, doses, "score", center, spread, 0), [states, bowels, meals, doses, center, spread]);
   const bowel = useMemo(() => analyze(states, bowels, meals, doses, bowelOutcome, center, spread, frequencyTime), [states, bowels, meals, doses, bowelOutcome, center, spread, frequencyTime]);
+  const loose = useMemo(() => bowelOutcome === "loose" ? bowel : analyze(states, bowels, meals, doses, "loose", center, spread, 0),
+    [bowel, bowelOutcome, states, bowels, meals, doses, center, spread]);
   const comparison = useMemo(() => {
     const rows = new Map<string, ComparisonRow>();
     for (const result of status.correlations) rows.set(result.feature, { feature: result.feature, status: result });
@@ -65,6 +68,7 @@ export default function AnalysisPage() {
         </table>
       </div> : <p>아직 비교할 기록이 충분하지 않아요.</p>}
     </section>
+    <FoodPatterns rows={loose.weighted} features={loose.features} />
     <section className="card"><h2>상세 분석</h2>
       <label>상세 분석 대상<select value={modelTarget} onChange={(event) => setModelTarget(event.target.value === "bowel" ? "bowel" : "status")}>
         <option value="status">현재 상태 악화</option><option value="bowel">대변 상태 · {outcomes[bowelOutcome]}</option>

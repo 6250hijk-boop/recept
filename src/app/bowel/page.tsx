@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Feedback, Heading, History } from "@/components/JournalUI";
+import { DeleteRecord } from "@/components/DeleteRecord";
 import { amounts, bowelFlags, bowelObservations, bristolLabels } from "@/lib/bowel";
 import { dayStart, record, time, useClock, useJournal, type BowelDetails } from "@/lib/journal";
 
@@ -62,10 +63,11 @@ export default function BowelPage() {
       <button className="primary" disabled={saving}>대변 상태 기록</button>
       <Feedback message={message} />
     </form>
-    <History empty={!entries.length}>{entries.slice(0, 20).map((entry) => <li key={entry.id}>
+    <History empty={!entries.length}>{entries.map((entry) => <li key={entry.id}>
       <span>{entry.bristol ? `브리스톨 ${entry.bristol}단계 · ${bristolLabels[entry.bristol - 1]}` : "배변"}{entry.amount && <> · 양 {amounts[entry.amount - 1]}</>}
         {entry.urgency && " · 긴박감"}{entry.pain && " · 복통"}{entry.blood && " · 혈변"}</span>
       <time dateTime={entry.at}>{time(entry.at)}</time>
+      <DeleteRecord kind={entry.legacy ? "legacy-bowel" : "bowels"} id={entry.id} label="대변 상태 기록" />
     </li>)}</History>
   </>;
 }

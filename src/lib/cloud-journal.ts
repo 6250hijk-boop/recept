@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Session } from "@supabase/supabase-js";
 import type { Journal } from "./journal";
-import { emptyJournal, journalFromRows, mergeRows, withStorageLock, type JournalRow } from "./journal-rows";
+import { emptyJournal, journalFromRows, mergeRows, rowChange, withStorageLock, type JournalRow } from "./journal-rows";
 import { supabase, syncConfigured } from "./supabase";
 
 export const journalChange = "ibd-journal-change";
@@ -105,31 +105,50 @@ async function pull(id: string) {
   return result;
 }
 
+async function acknowledge(id: string, batch: JournalRow[]) {
+  const uploaded = new Map(batch.map((row) => [row.id, rowChange(row)]));
+  const key = outboxKey(id);
+  await withStorageLock(key, () => {
+    if (account === id) remoteRows = mergeRows(remoteRows, batch);
+    const left = pendingFor(id).filter((row) => {
+      const synced = uploaded.get(row.id);
+      return synced === undefined || rowChange(row) > synced;
+    });
+    if (left.length) localStorage.setItem(key, JSON.stringify(left));
+    else localStorage.removeItem(key);
+  });
+}
+
 async function runSync(id: string): Promise<boolean> {
   info = { ...info, syncing: true, error: false };
   refresh();
   try {
     const pending = pendingFor(id);
-    for (let index = 0; index < pending.length; index += 100) {
+    const additions = pending.filter((row) => rowChange(row) === 0);
+    for (let index = 0; index < additions.length; index += 100) {
       if (account !== id) return false;
-      const batch = pending.slice(index, index + 100);
+      const batch = additions.slice(index, index + 100);
       const { error } = await supabase().from("ibd_journal_entries")
         .upsert(batch.map((row) => ({ ...row, user_id: id })), { onConflict: "user_id,id", ignoreDuplicates: true }).abortSignal(AbortSignal.timeout(12_000));
       if (error) throw error;
-      const uploaded = new Set(batch.map((row) => row.id));
-      const key = outboxKey(id);
-      await withStorageLock(key, () => {
-        if (account === id) remoteRows = mergeRows(remoteRows, batch);
-        const left = pendingFor(id).filter((row) => !uploaded.has(row.id));
-        if (left.length) localStorage.setItem(key, JSON.stringify(left));
-        else localStorage.removeItem(key);
-      });
+      await acknowledge(id, batch);
+    }
+    let deletionFailed = false;
+    for (const row of pending.filter((item) => rowChange(item) !== 0)) {
+      if (account !== id) return false;
+      const { error } = await supabase().rpc("remove_ibd_journal_entry", {
+        owner_id: id, entry_id: row.id, entry_kind: row.kind, entry_at: row.recorded_at,
+        kept_state: rowChange(row) === 1 ? row.payload : null,
+      }).abortSignal(AbortSignal.timeout(12_000));
+      if (error) { deletionFailed = true; continue; }
+      await acknowledge(id, [row]);
     }
     if (account !== id) return false;
     const rows = await pull(id);
     if (account !== id) return false;
     remoteRows = rows;
-    return true;
+    if (deletionFailed) info = { ...info, error: true };
+    return !deletionFailed;
   } catch {
     if (account === id) info = { ...info, error: true };
     return false;

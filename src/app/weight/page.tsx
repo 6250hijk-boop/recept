@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Feedback, Heading, History } from "@/components/JournalUI";
+import { DeleteRecord } from "@/components/DeleteRecord";
 import { record, time, useJournal } from "@/lib/journal";
 export default function WeightPage() {
   const { weights } = useJournal();
@@ -25,6 +26,6 @@ export default function WeightPage() {
       <div className="adjustments">{[-5, -1, 1, 5].map((delta) => <button type="button" key={delta} disabled={!value || !Number.isFinite(Number(value))} onClick={() => setDraft((Math.min(9999, Math.max(1, Math.round(Number(value) * 10) + delta)) / 10).toFixed(1))}>{delta > 0 ? "+" : ""}{(delta / 10).toFixed(1)}</button>)}</div>
       <button className="primary" disabled={saving}>체중 기록</button><Feedback message={message} />
     </form>
-    <History empty={!weights.length}>{weights.slice(0, 20).map((item) => <li key={item.id}><span>{(item.tenths / 10).toFixed(1)} kg</span><time dateTime={item.at}>{time(item.at)}</time></li>)}</History>
+    <History empty={!weights.length}>{weights.map((item) => <li key={item.id}><span>{(item.tenths / 10).toFixed(1)} kg</span><time dateTime={item.at}>{time(item.at)}</time><DeleteRecord kind="weights" id={item.id} label="체중 기록" /></li>)}</History>
   </>;
 }

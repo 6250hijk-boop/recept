@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Feedback, Heading, History } from "@/components/JournalUI";
+import { DeleteRecord } from "@/components/DeleteRecord";
 import { dayStart, record, scores, time, useClock, useJournal } from "@/lib/journal";
 export default function StatusPage() {
   const { states } = useJournal();
@@ -40,6 +41,6 @@ export default function StatusPage() {
       </div></details>
       <button className="primary" disabled={!score || saving}>상태 기록</button><Feedback message={message} />
     </form>
-    <History empty={!states.length}>{states.slice(0, 20).map((item) => <li key={item.id}><span>{item.score} · {scores[item.score - 1]}</span><time dateTime={item.at}>{time(item.at)}</time></li>)}</History>
+    <History empty={!states.length}>{states.map((item) => <li key={item.id}><span>{item.score} · {scores[item.score - 1]}</span><time dateTime={item.at}>{time(item.at)}</time><DeleteRecord kind="states" id={item.id} label="현재 상태 기록" /></li>)}</History>
   </>;
 }

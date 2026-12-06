@@ -144,6 +144,12 @@ footer { color: var(--muted); padding-block: 0 2rem; font-size: .875rem; }
 .metrics > div { padding: clamp(.45rem, 2vw, .85rem); background: var(--paper); border-radius: .65rem; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
 .comparison-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .correlation-lag { display: block; }
+.food-patterns { margin-block: .85rem; }
+.food-patterns > div { padding: .75rem; border: 1px solid var(--line); border-radius: .65rem; }
+.food-patterns h3 { margin: 0 0 .35rem; font-size: 1rem; }
+.pattern-results { list-style: none; padding: 0; margin: 0; }
+.pattern-results li { display: grid; padding-block: .4rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.pattern-results li:last-child { border-bottom: 0; }
 .metrics strong { display: block; margin-top: .17rem; color: var(--ink); font-size: clamp(1rem, 3.2vw, 1.4rem); line-height: 1.25; font-variant-numeric: tabular-nums; }
 .chips span { font-size: .875rem; background: var(--tint); padding: .25rem .55rem; border-radius: .6rem; }
 form.card > .primary, details, .adjustments { margin-top: .9rem; }
@@ -169,6 +175,10 @@ details .field-grid { margin-block: .45rem .75rem; }
 .history { list-style: none; padding: 0; margin: .5rem 0 0; }
 .history li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .history li:last-child { border-bottom: 0; }
+.record-delete { display: grid; justify-items: start; gap: .25rem; }
+.record-delete button { color: #9b2828; }
+.record-delete [role="alert"] { color: #9b2828; }
+.meal-record-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .65rem; }
 .chart {
   display: grid;
   grid-template-columns: 3rem minmax(0, 1fr);

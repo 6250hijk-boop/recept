@@ -2,6 +2,7 @@ import { dailyNutrition, foodNutrients, nutrientKeys, nutrientLabels, type Nutri
 import { dayStart, time, useClock, type Food, type Journal } from "@/lib/journal";
 import { formatNutrient } from "@/lib/nutrition";
 import { History } from "@/components/JournalUI";
+import { DeleteRecord } from "@/components/DeleteRecord";
 
 function nutrientDisplay(key: Nutrient, value: number) {
   const [name, unit] = nutrientLabels[key].slice(0, -1).split(" (");
@@ -52,8 +53,8 @@ function SavedFood({ item }: { item: Food }) {
 
 export function MealHistory({ meals }: { meals: Journal["meals"] }) {
   return <History empty={!meals.length}>
-    {meals.slice(0, 20).map((meal) => <li className="saved-meal" key={meal.id}>
-      <time dateTime={meal.at}>{time(meal.at)}</time>
+    {meals.map((meal) => <li className="saved-meal" key={meal.id}>
+      <div className="meal-record-header"><time dateTime={meal.at}>{time(meal.at)}</time><DeleteRecord kind="meals" id={meal.id} label="이 식사 기록 전체" /></div>
       <div className="saved-foods">{meal.items.map((item, index) => <SavedFood item={item} key={index} />)}</div>
     </li>)}
   </History>;

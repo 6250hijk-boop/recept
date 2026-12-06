@@ -3,7 +3,7 @@ import { correlation, type Sample } from "./model";
 import { bowelObservations } from "../../lib/bowel";
 import { foodNutrients, nutrientKeys, nutrientLabels, type Nutrient } from "../../lib/food-nutrition";
 const hour = 3_600_000;
-export const outcomes = { score: "현재 상태 악화", bristol: "브리스톨 단계", frequency: "6시간 내 기록한 배변 횟수", amount: "배변 양", urgency: "긴박감", pain: "복통", blood: "혈변" };
+export const outcomes = { score: "현재 상태 악화", bristol: "브리스톨 단계", loose: "묽은 변 여부 (6~7단계)", frequency: "6시간 내 기록한 배변 횟수", amount: "배변 양", urgency: "긴박감", pain: "복통", blood: "혈변" };
 export type Outcome = keyof typeof outcomes;
 type Meal = Timed & { items: Food[] };
 
@@ -64,7 +64,9 @@ function outcomeRows(states: Status[], bowels: Bowel[], outcome: Outcome, now: n
 
   const context = states.filter((state) => [state.sleep, state.stress, state.water].some((value) => value !== undefined));
   return observations.reverse().flatMap((entry) => {
-    const value = entry[outcome];
+    const value = outcome === "loose"
+      ? entry.bristol !== undefined && entry.bristol >= 3 ? Number(entry.bristol >= 6) : undefined
+      : entry[outcome];
     if (value === undefined) return [];
     const at = Date.parse(entry.at);
     const state = context.find((state) => {
@@ -99,7 +101,7 @@ export function analyze(states: Status[], bowels: Bowel[], meals: Meal[], doses:
     const week = weekOf(at);
     weighted.push({ week, x, y });
     if (outcome === "score" || outcome === "bristol") binary.push({ week, x, y: Number(y >= (outcome === "score" ? 5 : 6)) });
-    if (outcome === "urgency" || outcome === "pain" || outcome === "blood") binary.push({ week, x, y });
+    if (outcome === "loose" || outcome === "urgency" || outcome === "pain" || outcome === "blood") binary.push({ week, x, y });
     for (const group of byLag) {
       const window = nearby.filter((meal) => meal.lag > group.lag - 6 && meal.lag <= group.lag);
       if (!window.length) continue;

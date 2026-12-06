@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { emptyJournal, journalFromRows, journalRows, mergeRows, toRow } from "./journal-rows";
+import { emptyJournal, journalFromRows, journalRows, mergeRows, removedRow, toRow } from "./journal-rows";
 
 const early = "2026-09-03T08:00:00.000Z";
 const late = "2026-09-03T12:00:00.000Z";
@@ -15,6 +15,16 @@ it("기존 기록의 ID, 시각과 약·복용 기록의 연결을 보존한다"
   const rows = journalRows(source);
   expect(journalFromRows(mergeRows(rows, rows))).toEqual(source);
   expect(rows.find((row) => row.kind === "doses")?.payload).toEqual({ medicineId: "medicine" });
+});
+
+it("뒤늦은 업로드가 삭제 기록을 되살리지 않고 예전 배변만 삭제하면 기분은 남는다", () => {
+  const status = { id: "old", at: early, score: 5, bristol: 6, blood: false };
+  const row = toRow("states", status);
+  const cleared = removedRow("states", status, true);
+  const deleted = removedRow("states", status);
+  expect(journalFromRows(mergeRows([cleared], [row])).states).toEqual([{ id: "old", at: early, score: 5 }]);
+  expect(journalFromRows(mergeRows([row], [deleted])).states).toEqual([]);
+  expect(journalFromRows(mergeRows([deleted], [cleared])).states).toEqual([]);
 });
 
 it("원격 기록과 대기 기록을 합칠 때 같은 ID를 중복하지 않고 최신순으로 표시한다", () => {

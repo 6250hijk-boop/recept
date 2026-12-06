@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import type { MfdsSelection } from "./nutrition";
 import { accountForRecord, getAccountJournal, journalChange, queueRows, subscribeJournal, syncNow } from "./cloud-journal";
-import { emptyJournal, journalRows, toRow, withStorageLock } from "./journal-rows";
+import { emptyJournal, journalFromRows, journalRows, removedRow, toRow, withStorageLock } from "./journal-rows";
 
 export type Timed = { id: string; at: string };
 export type BowelDetails = { bristol?: number; amount?: number; urgency?: boolean; pain?: boolean; blood?: boolean };
@@ -69,6 +69,29 @@ export async function record<K extends keyof Journal>(list: K, data: Omit<Journa
       return;
     }
     localStorage.setItem(key, JSON.stringify({ ...journal, [list]: [entry, ...journal[list]] }));
+    window.dispatchEvent(new Event(journalChange));
+  });
+}
+
+export async function removeRecord(list: keyof Journal | "legacy-bowel", id: string) {
+  const account = accountForRecord();
+  await withStorageLock(key, async () => {
+    if (account !== accountForRecord()) throw new Error("로그인 상태가 바뀌었어요. 다시 시도해 주세요.");
+    const journal = snapshot();
+    const kind = list === "legacy-bowel" ? "states" : list;
+    const entry = journal[kind].find((item) => item.id === id);
+    if (!entry) return;
+    if (list === "medicines" && journal.doses.some((dose) => dose.medicineId === id)) {
+      throw new Error("이 약의 복용 기록을 먼저 삭제해 주세요.");
+    }
+    const removal = removedRow(kind, entry, list === "legacy-bowel");
+    if (account) {
+      await queueRows([removal], account);
+      return;
+    }
+    const remaining = journalRows(journal).filter((row) => row.id !== id);
+    const updated = journalFromRows([...remaining, removal]);
+    localStorage.setItem(key, JSON.stringify(updated));
     window.dispatchEvent(new Event(journalChange));
   });
 }

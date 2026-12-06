@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Feedback, Heading, History } from "@/components/JournalUI";
+import { DeleteRecord } from "@/components/DeleteRecord";
 import { record, time, useJournal } from "@/lib/journal";
 export default function MedicationPage() {
   const { medicines, doses } = useJournal();
@@ -36,8 +37,14 @@ export default function MedicationPage() {
           finally { setSaving(false); }
         }}><strong>{medicine.name}</strong><small>{dose ? time(dose.at) : "복용 기록 없음"}</small></button>;
       })}</div> : <p>위에서 약을 추가하면 여기에 버튼이 생겨요.</p>}
+      {medicines.length > 0 && <details><summary>등록한 약 관리</summary>
+        <p>복용 기록이 있는 약은 해당 복용 기록을 먼저 삭제할 수 있어요.</p>
+        <ul className="history">{medicines.map((medicine) => <li key={medicine.id}>
+          <span>{medicine.name}</span><DeleteRecord kind="medicines" id={medicine.id} label={medicine.name + " 등록"} />
+        </li>)}</ul>
+      </details>}
       <Feedback message={message} />
     </section>
-    <History empty={!doses.length}>{doses.slice(0, 20).map((dose) => <li key={dose.id}><span>{medicines.find((item) => item.id === dose.medicineId)?.name}</span><time dateTime={dose.at}>{time(dose.at)}</time></li>)}</History>
+    <History empty={!doses.length}>{doses.map((dose) => <li key={dose.id}><span>{medicines.find((item) => item.id === dose.medicineId)?.name}</span><time dateTime={dose.at}>{time(dose.at)}</time><DeleteRecord kind="doses" id={dose.id} label="복용 기록" /></li>)}</History>
   </>;
 }

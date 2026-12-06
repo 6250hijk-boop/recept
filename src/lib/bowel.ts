@@ -7,12 +7,12 @@ export const bristolLabels = [
 export const amounts = ["적음", "보통", "많음"];
 export const bowelFlags = { urgency: "긴박감", pain: "복통", blood: "혈변" };
 
-type Observation = Timed & BowelDetails & { isEvent: boolean };
+type Observation = Timed & BowelDetails & { isEvent: boolean; legacy?: boolean };
 
 export function bowelObservations(states: Status[], bowels: Bowel[]): Observation[] {
   const legacy = states.flatMap(({ id, at, bristol, amount, urgency, pain, blood }) => {
     if ([bristol, amount, urgency, pain, blood].every((value) => value === undefined)) return [];
-    return [{ id, at, bristol, amount, urgency, pain, blood, isEvent: bristol !== undefined || amount !== undefined }];
+    return [{ id, at, bristol, amount, urgency, pain, blood, legacy: true, isEvent: bristol !== undefined || amount !== undefined }];
   });
   return [...bowels.map((item) => ({ ...item, isEvent: true })), ...legacy]
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
