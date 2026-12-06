@@ -193,10 +193,12 @@ details .field-grid { margin-block: .45rem .75rem; }
 .food-table { min-width: 0; table-layout: fixed; margin-top: .55rem; }
 .food-table th:nth-child(2) { width: clamp(5rem, 30%, 12rem); }
 .food-table th:last-child { width: 3rem; }
-.food-table th, .food-table td { padding: .35rem .2rem; }
+.food-table th, .food-table td { padding: .35rem .2rem; vertical-align: top; }
 .food-table input { padding-inline: .45rem; }
 .food-table .remove-food { width: 2.75rem; padding-inline: 0; font-size: 1.25rem; }
 .food-actions { margin-top: .75rem; }
+.automatic-nutrition { display: block; margin-top: .2rem; overflow-wrap: anywhere; }
+.nutrition-review { display: inline; min-height: 0; padding: .15rem .25rem; border: 0; color: var(--accent); background: transparent; text-align: start; font: inherit; text-decoration: underline; }
 .food-options { border-top: 1px solid var(--line); padding-top: .35rem; }
 .nutrition-lookup > p { margin-top: .6rem; }
 .nutrition-results { padding: 0; margin: .65rem 0; list-style: none; display: grid; gap: .45rem; }

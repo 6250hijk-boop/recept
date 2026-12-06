@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatNutrient, mfdsLabels, scaleNutrition, type MfdsFood, type MfdsSelection } from "@/lib/nutrition";
 
 import { lookupPortion } from "./quantity";
+import type { LookupNutrition } from "./automaticNutrition";
 
 export function NutritionValues({ selection }: { selection: MfdsSelection }) {
   const values = scaleNutrition(selection);
@@ -13,10 +14,12 @@ export function NutritionValues({ selection }: { selection: MfdsSelection }) {
   })}</dl>;
 }
 
-export function NutritionLookup({ name, quantity, selection, onChange }: {
+export function NutritionLookup({ name, quantity, selection, lookup, autoOpen, onChange }: {
   name: string;
   quantity: string;
   selection?: MfdsSelection;
+  lookup: LookupNutrition;
+  autoOpen: boolean;
   onChange: (selection: MfdsSelection | undefined) => void;
 }) {
   const [query, setQuery] = useState(name);
@@ -29,6 +32,11 @@ export function NutritionLookup({ name, quantity, selection, onChange }: {
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState("");
   const pending = useRef<AbortController | null>(null);
+  const panel = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (autoOpen && panel.current) panel.current.open = true;
+  }, [autoOpen]);
 
   useEffect(() => () => pending.current?.abort(), []);
 
@@ -44,11 +52,9 @@ export function NutritionLookup({ name, quantity, selection, onChange }: {
     setCandidate(undefined);
     setHasNext(false);
     try {
-      const params = new URLSearchParams({ q: term, page: String(nextPage) });
-      const response = await fetch("/api/nutrition?" + params, { signal: request.signal });
-      const payload = await response.json();
+      const payload = await lookup(term, nextPage);
       if (request.signal.aborted) return;
-      if (!response.ok) {
+      if (payload.error) {
         setFeedback(payload.error || "영양성분을 조회하지 못했어요.");
         setSearched("");
         return;
@@ -76,7 +82,9 @@ export function NutritionLookup({ name, quantity, selection, onChange }: {
     ? { food: candidate, consumed: { amount: parsed, unit: candidate.basis.unit } }
     : undefined;
 
-  return <details className="nutrition-lookup">
+  return <details ref={panel} className="nutrition-lookup" onToggle={(event) => {
+    if (event.currentTarget.open && !selection && !searched && !feedback && !loading && !pending.current) void search(query);
+  }}>
     <summary>식약처 영양성분 조회{selection ? " · 연결됨" : ""}</summary>
     {selection && <div className="nutrition-selection">
       <p><strong>{selection.food.name}</strong> · 섭취량 {selection.consumed.amount}{selection.consumed.unit}</p>

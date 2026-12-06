@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Feedback, Heading } from "@/components/JournalUI";
-import { record, useJournal, type Food } from "@/lib/journal";
+import { record, useJournal } from "@/lib/journal";
 import { command, parseMeal } from "./parse";
 import { MealHistory, TodayNutrition } from "./MealNutrition";
 import { FoodConfirmation, makeDraft, type FoodDraft } from "./FoodConfirmation";
 import { foodQuantity } from "./quantity";
+import { createNutritionLookup, matchNutrition } from "./automaticNutrition";
 
 type Speech = {
   lang: string;
@@ -21,6 +22,7 @@ export default function FoodPage() {
   const { meals } = useJournal();
   const [input, setInput] = useState("");
   const [draft, setDraft] = useState<FoodDraft[]>([]);
+  const [lookup] = useState(createNutritionLookup);
   const [original, setOriginal] = useState("");
   const [messages, setMessages] = useState<{ who: "user" | "bot"; text: string }[]>([]);
   const [feedback, setFeedback] = useState("");
@@ -42,8 +44,12 @@ export default function FoodPage() {
     if (saving || !draft.length || draft.some((item) => !item.name.trim())) return;
     setSaving(true);
     try {
-      const items = draft.map(({ name, quantity, nutrition, preparation, nutritionSource }) =>
-        ({ name: name.trim(), quantity: foodQuantity(quantity), nutrition, preparation, nutritionSource }));
+      const items = await Promise.all(draft.map(async ({ name, quantity, nutrition, preparation, nutritionSource, skipAuto }) => {
+        const item = { name: name.trim(), quantity: foodQuantity(quantity), nutrition, preparation, nutritionSource };
+        if (nutritionSource || skipAuto) return item;
+        const result = matchNutrition(item.name, item.quantity, await lookup(item.name));
+        return result.kind === "matched" ? { ...item, nutritionSource: result.selection } : item;
+      }));
       await record("meals", { original, items });
       setDraft([]);
       setOriginal("");
@@ -98,7 +104,7 @@ export default function FoodPage() {
     } catch { setFeedback("마이크를 시작하지 못했어요."); }
   }
 
-  function update(id: string, fields: Partial<Food>) {
+  function update(id: string, fields: Partial<FoodDraft>) {
     setDraft((previous) => previous.map((item) => item.draftId === id ? { ...item, ...fields } : item));
   }
 
@@ -110,7 +116,7 @@ export default function FoodPage() {
         <p className="bot">무엇을 먹었나요?</p>
         {messages.map((item, i) => <p className={item.who} key={i}>{item.text}</p>)}
       </div>
-      {!!draft.length && <FoodConfirmation key={original} items={draft} disabled={saving || listening}
+      {!!draft.length && <FoodConfirmation key={original} items={draft} lookup={lookup} disabled={saving || listening}
         onUpdate={update}
         onRemove={(id) => setDraft((previous) => previous.filter((item) => item.draftId !== id))}
         onAdd={() => setDraft((previous) => [...previous, makeDraft({ name: "", quantity: "" })])}
@@ -120,6 +126,7 @@ export default function FoodPage() {
         <button type="button" disabled={saving} onClick={listening ? () => speech.current?.abort() : listen}>{listening ? "음성 입력 중지" : "음성 입력"}</button>
         <button className="primary" disabled={!input.trim() || listening || saving}>보내기</button>
       </form>
+      {saving && <p role="status">영양성분을 확인하고 음식을 저장하고 있어요.</p>}
       <Feedback message={feedback} />
     </section>
     <MealHistory meals={meals} />
