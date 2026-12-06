@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Feedback, Heading, History } from "@/components/JournalUI";
-import { record, time, useJournal, type Food } from "@/lib/journal";
+import { Feedback, Heading } from "@/components/JournalUI";
+import { record, useJournal, type Food } from "@/lib/journal";
 import { command, parseMeal } from "./parse";
-import { NutritionValues } from "./NutritionLookup";
+import { MealHistory, TodayNutrition } from "./MealNutrition";
 import { FoodConfirmation, makeDraft, type FoodDraft } from "./FoodConfirmation";
 import { foodQuantity } from "./quantity";
 
@@ -104,6 +104,7 @@ export default function FoodPage() {
 
   return <>
     <Heading title="음식 기록">음식은 띄어 말해도 항목별로 나눠요. 여러 단어로 된 이름은 쉼표로 구분하거나 큰따옴표로 묶어 입력할 수 있어요.</Heading>
+    <TodayNutrition meals={meals} />
     <section className="card">
       <div className="chat" role="log" aria-label="음식 기록 대화">
         <p className="bot">무엇을 먹었나요?</p>
@@ -121,12 +122,6 @@ export default function FoodPage() {
       </form>
       <Feedback message={feedback} />
     </section>
-    <History empty={!meals.length}>{meals.slice(0, 20).map((meal) => <li key={meal.id}><span>{meal.items.map((item) => [item.name, item.quantity].filter(Boolean).join(" ")).join(", ")}</span><time dateTime={meal.at}>{time(meal.at)}</time>
-      {meal.items.some((item) => item.nutritionSource) && <details className="saved-nutrition"><summary>연결한 식품과 영양성분</summary>
-        {meal.items.flatMap((item, i) => item.nutritionSource ? [<div key={i}>
-          <p><strong>{item.nutritionSource.food.name}</strong> · 섭취량 {item.nutritionSource.consumed.amount}{item.nutritionSource.consumed.unit}</p>
-          <NutritionValues selection={item.nutritionSource} />
-        </div>] : [])}
-      </details>}</li>)}</History>
+    <MealHistory meals={meals} />
   </>;
 }

@@ -206,7 +206,15 @@ details .field-grid { margin-block: .45rem .75rem; }
 .nutrition-values > div { padding: .45rem; border: 1px solid var(--line); border-radius: .5rem; }
 .nutrition-values dt { color: var(--muted); font-size: .875rem; }
 .nutrition-values dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
-.saved-nutrition { flex-basis: 100%; margin-top: 0; }
+.history .saved-meal { display: grid; gap: .5rem; }
+.saved-foods { display: grid; gap: .6rem; }
+.saved-food + .saved-food { border-top: 1px solid var(--line); padding-top: .55rem; }
+.saved-food-quantity { margin-inline-start: .55rem; }
+.saved-food-nutrients { display: flex; flex-wrap: wrap; gap: .2rem .65rem; margin: .15rem 0 0; color: var(--muted); font-size: .875rem; }
+.saved-food-nutrients > div { display: inline-flex; flex-wrap: wrap; gap: .1rem .25rem; }
+.saved-food-nutrients dd { margin: 0; font-variant-numeric: tabular-nums; }
+.saved-nutrition-source { margin-top: .1rem; font-size: .875rem; }
+.saved-nutrition-source summary { padding-block: .2rem; color: var(--accent); }
 .composer { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; margin-top: 1rem; }
 .composer label { flex: 1 1 14rem; }
 .table-wrap { overflow-x: auto; margin-top: .7rem; }
