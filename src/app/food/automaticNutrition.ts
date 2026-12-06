@@ -33,6 +33,7 @@ export function createNutritionLookup(): LookupNutrition {
 
 export const normalizeFoodName = (name: string) => name.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const aliases: Record<string, { query: string; representative: string }> = {
+  아이스크림: { query: "바닐라아이스크림", representative: "바닐라아이스크림" },
   카레: { query: "카레", representative: "카레라이스" },
   도너츠: { query: "도넛", representative: "도넛_링도넛" },
   도넛: { query: "도넛", representative: "도넛_링도넛" },

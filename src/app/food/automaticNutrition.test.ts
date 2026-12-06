@@ -13,6 +13,11 @@ it("관련 대표 식품을 먼저 고르고 다른 후보도 유지한다", () 
   expect(rankedFoods("카레", page, "1인분")).toEqual({ preferred: food, options: [food, product] });
   expect(rankedFoods("카레 라이스", page, "150g").preferred).toEqual(food);
   expect(foodSearchTerm("도너츠")).toBe("도넛");
+  expect(foodSearchTerm("아이스크림")).toBe("바닐라아이스크림");
+  const vanilla: MfdsFood = { ...food, code: "V", name: "바닐라아이스크림", basis: { amount: 100, unit: "mL" }, reference: { amount: 100, unit: "mL" } };
+  const waffle = { ...product, name: "와플_바닐라 아이스크림 와플" };
+  expect(rankedFoods("아이스크림", { ...page, results: [waffle, vanilla] }, "1인분").preferred).toEqual(vanilla);
+  expect(nutritionPortion(vanilla, "1인분")?.consumed).toEqual({ amount: 100, unit: "mL" });
   expect(rankedFoods("물", { ...page, results: [{ ...product, name: "콩나물국" }] }, "1인분").preferred).toBeUndefined();
 });
 
