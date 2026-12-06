@@ -207,7 +207,10 @@ details .field-grid { margin-block: .45rem .75rem; }
 .food-table input { padding-inline: .45rem; }
 .food-table .remove-food { width: 2.75rem; padding-inline: 0; font-size: 1.25rem; }
 .food-actions { margin-top: .75rem; }
-.automatic-nutrition { display: block; margin-top: .2rem; overflow-wrap: anywhere; }
+.automatic-nutrition { display: grid; gap: .2rem; margin-top: .3rem; overflow-wrap: anywhere; }
+.automatic-nutrition label { gap: .15rem; color: var(--muted); font-size: .875rem; }
+.automatic-nutrition input, .automatic-nutrition select { width: 100%; padding-inline: .25rem; color: var(--ink); font-size: 1rem; }
+.automatic-nutrition .nutrition-review { justify-self: start; font-size: .875rem; }
 .nutrition-review { display: inline; min-height: 0; padding: .15rem .25rem; border: 0; color: var(--accent); background: transparent; text-align: start; font: inherit; text-decoration: underline; }
 .food-options { border-top: 1px solid var(--line); padding-top: .35rem; }
 .nutrition-lookup > p { margin-top: .6rem; }

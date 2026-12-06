@@ -45,8 +45,8 @@ function SavedFood({ item }: { item: Food }) {
       <div key={name + amount}><dt>{name}</dt><dd>{amount}</dd></div>)}</dl>
       : <small>영양성분 기록 없음</small>}
     {item.nutritionSource && <details className="saved-nutrition-source">
-      <summary>조회한 식품 정보</summary>
-      <small>{item.nutritionSource.food.name} · {item.nutritionSource.consumed.amount}{item.nutritionSource.consumed.unit}{item.nutritionSource.food.source && " · " + item.nutritionSource.food.source}</small>
+      <summary>{item.nutritionSource.food.name} · {item.nutritionSource.consumed.amount}{item.nutritionSource.consumed.unit}{item.nutritionSource.amountSource === "database-basis" && " · DB 기준량"}</summary>
+      <small>{item.nutritionSource.food.source || "식약처 식품영양성분DB"}{item.nutritionSource.amountSource === "serving-reference" && " · 1회 참고량 기준"}</small>
     </details>}
   </div>;
 }

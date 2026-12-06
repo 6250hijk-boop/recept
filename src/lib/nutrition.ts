@@ -19,7 +19,11 @@ export type MfdsFood = {
   reference?: FoodMeasure;
   values: MfdsValues;
 };
-export type MfdsSelection = { food: MfdsFood; consumed: FoodMeasure };
+export type MfdsSelection = {
+  food: MfdsFood;
+  consumed: FoodMeasure;
+  amountSource?: "serving-reference" | "database-basis";
+};
 
 export function readMeasure(value: unknown): FoodMeasure | undefined {
   if (typeof value !== "string") return;

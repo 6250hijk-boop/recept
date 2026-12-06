@@ -3,12 +3,13 @@
 import { useRef, useState } from "react";
 import { nutrients, type Food } from "@/lib/journal";
 import { NutritionLookup } from "./NutritionLookup";
-import { defaultFoodQuantity, foodQuantity } from "./quantity";
+import { foodQuantity } from "./quantity";
 
-import { AutoNutritionNote } from "./AutoNutritionNote";
+import { FoodReviewRow } from "./FoodReviewRow";
+import type { MfdsFood } from "@/lib/nutrition";
 import type { LookupNutrition } from "./automaticNutrition";
 
-export type FoodDraft = Food & { draftId: string; skipAuto?: boolean };
+export type FoodDraft = Food & { draftId: string; skipAuto?: boolean; foodChoice?: MfdsFood; portionInput?: string };
 export const makeDraft = (item: Food): FoodDraft => ({ ...item, quantity: foodQuantity(item.quantity), draftId: crypto.randomUUID() });
 
 type Props = {
@@ -38,16 +39,8 @@ export function FoodConfirmation({ items, disabled, lookup, onUpdate, onRemove, 
     <legend>음식과 수량 확인</legend>
     <table className="food-table">
       <thead><tr><th scope="col">음식</th><th scope="col">수량</th><th scope="col" aria-label="삭제" /></tr></thead>
-      <tbody>{items.map((item, index) => <tr key={item.draftId}>
-        <td><input aria-label={`음식 ${index + 1} 이름`} value={item.name} onChange={(event) =>
-          onUpdate(item.draftId, { name: event.target.value, nutritionSource: undefined, skipAuto: false })} />
-          {item.nutritionSource ? <small className="automatic-nutrition">영양성분 연결됨</small> :
-            item.skipAuto ? <small className="automatic-nutrition">자동 연결 제외</small> :
-            <AutoNutritionNote name={item.name} quantity={item.quantity} lookup={lookup} onReview={() => review(item.draftId)} />}
-        </td>
-        <td><input aria-label={`음식 ${index + 1} 수량`} value={item.quantity} placeholder={defaultFoodQuantity} onChange={(event) => onUpdate(item.draftId, { quantity: event.target.value, nutritionSource: undefined, skipAuto: false })} /></td>
-        <td><button type="button" className="remove-food" aria-label={`음식 ${index + 1} 삭제`} onClick={() => onRemove(item.draftId)}><span aria-hidden="true">×</span></button></td>
-      </tr>)}</tbody>
+      <tbody>{items.map((item, index) => <FoodReviewRow key={item.draftId} item={item} index={index} lookup={lookup}
+        update={(changes) => onUpdate(item.draftId, changes)} remove={() => onRemove(item.draftId)} review={() => review(item.draftId)} />)}</tbody>
     </table>
     <div className="actions food-actions">
       <button type="button" onClick={onAdd}>음식 추가</button>
@@ -55,8 +48,8 @@ export function FoodConfirmation({ items, disabled, lookup, onUpdate, onRemove, 
       <button type="button" className="primary" disabled={items.some((item) => !item.name.trim())} onClick={onConfirm}>맞아요 · 저장</button>
     </div>
     <details ref={options} className="food-options">
-      <summary>영양성분 추가 (선택)</summary>
-      <label>영양성분을 추가할 음식
+      <summary>고급 영양성분 설정</summary>
+      <label>수정할 음식
         <select value={selected.draftId} onChange={(event) => setSelectedId(event.target.value)}>
           {items.map((item, index) => <option key={item.draftId} value={item.draftId}>
             {index + 1}. {item.name.trim() || "이름 미입력"}{item.nutritionSource ? " · 연결됨" : ""}
@@ -68,7 +61,7 @@ export function FoodConfirmation({ items, disabled, lookup, onUpdate, onRemove, 
       </button>}
       <NutritionLookup key={JSON.stringify([selected.draftId, selected.name, selected.quantity])} name={selected.name} quantity={selected.quantity}
         selection={selected.nutritionSource} lookup={lookup} autoOpen={reviewId === selected.draftId}
-        onChange={(nutritionSource) => onUpdate(selected.draftId, { nutritionSource, skipAuto: !nutritionSource })} />
+        onChange={(nutritionSource) => onUpdate(selected.draftId, { nutritionSource, skipAuto: !nutritionSource, portionInput: undefined, foodChoice: nutritionSource?.food })} />
       <details><summary>영양성분 직접 입력 · 조리 형태</summary><div className="field-grid">
         {Object.entries(nutrients).map(([rawKey, label]) => {
           const key = rawKey as keyof typeof nutrients;

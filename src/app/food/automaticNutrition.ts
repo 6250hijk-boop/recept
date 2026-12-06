@@ -1,7 +1,7 @@
-import type { MfdsFood, MfdsSelection } from "../../lib/nutrition";
-import { lookupPortion } from "./quantity";
+import { readMeasure, type MfdsFood, type MfdsSelection } from "../../lib/nutrition";
+import { foodQuantity, lookupPortion } from "./quantity";
 
-type NutritionPage = { results: MfdsFood[]; hasNext: boolean; error?: string };
+export type NutritionPage = { results: MfdsFood[]; hasNext: boolean; error?: string };
 export type LookupNutrition = (term: string, page?: number) => Promise<NutritionPage>;
 
 export function createNutritionLookup(): LookupNutrition {
@@ -32,18 +32,54 @@ export function createNutritionLookup(): LookupNutrition {
 }
 
 const normalize = (name: string) => name.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
-type AutomaticResult = { kind: "matched"; selection: MfdsSelection } |
-  { kind: "unavailable" | "no-match" | "needs-food" | "needs-portion" };
+const aliases: Record<string, { query: string; representative: string }> = {
+  카레: { query: "카레", representative: "카레라이스" },
+  도너츠: { query: "도넛", representative: "도넛_링도넛" },
+  도넛: { query: "도넛", representative: "도넛_링도넛" },
+  밥: { query: "쌀밥", representative: "쌀밥" },
+  김치: { query: "배추김치", representative: "배추김치" },
+};
 
-export function matchNutrition(name: string, quantity: string, search: NutritionPage): AutomaticResult {
-  if (search.error) return { kind: "unavailable" };
-  const exact = [...new Map(search.results.filter((food) => normalize(food.name) === normalize(name)).map((food) => [food.code, food])).values()];
-  if (!exact.length) return { kind: search.results.length || search.hasNext ? "needs-food" : "no-match" };
-  const generic = exact.filter((food) => food.category === "품목대표" && !food.manufacturer);
-  const food = generic.length === 1 ? generic[0] :
-    generic.length === 0 && exact.length === 1 && !search.hasNext ? exact[0] : undefined;
-  if (!food) return { kind: "needs-food" };
-  const amount = lookupPortion(quantity, food);
-  if (amount === undefined || amount > 100_000) return { kind: "needs-portion" };
-  return { kind: "matched", selection: { food, consumed: { amount, unit: food.basis.unit } } };
+export function foodSearchTerm(name: string) {
+  const key = normalize(name);
+  return Object.hasOwn(aliases, key) ? aliases[key].query : name.trim();
+}
+
+export function rankedFoods(name: string, search: NutritionPage, quantity: string) {
+  const term = normalize(name);
+  if (!term) return { options: [], preferred: undefined };
+  const alias = Object.hasOwn(aliases, term) ? aliases[term] : undefined;
+  const canonical = normalize(alias?.query ?? name);
+  const representative = normalize(alias?.representative ?? name);
+  const explicit = readMeasure(quantity);
+
+  const ranked = [...new Map(search.results.map((food) => [food.code, food])).values()].map((food) => {
+    const name = normalize(food.name);
+    const generic = food.category === "품목대표" && !food.manufacturer;
+    let score = 0;
+    if (generic && name === representative) score = 100;
+    else if (name === term || name === canonical) score = 80;
+    else if (generic && canonical.length > 1 && name.startsWith(canonical)) score = 50;
+    if (score && explicit?.unit === food.basis.unit) score += 5;
+    return { food, score };
+  }).sort((a, b) => b.score - a.score);
+  return { options: ranked.map(({ food }) => food), preferred: ranked[0]?.score ? ranked[0].food : undefined };
+}
+
+export function nutritionPortion(food: MfdsFood, quantity: string, edited?: string) {
+  const unit = food.basis.unit;
+  let amount: number | undefined;
+  let amountSource: MfdsSelection["amountSource"];
+  if (edited !== undefined) {
+    amount = Number(edited);
+  } else {
+    amount = lookupPortion(quantity, food);
+    if (amount !== undefined && !readMeasure(quantity)) amountSource = "serving-reference";
+    if (amount === undefined && foodQuantity(quantity) === "1인분") {
+      amount = food.basis.amount;
+      amountSource = "database-basis";
+    }
+  }
+  if (!amount || !Number.isFinite(amount) || amount < 0 || amount > 100_000) return;
+  return { food, consumed: { unit, amount }, amountSource } satisfies MfdsSelection;
 }

@@ -6,7 +6,7 @@ import { command, parseMeal } from "./parse";
 import { MealHistory, TodayNutrition } from "./MealNutrition";
 import { FoodConfirmation, makeDraft, type FoodDraft } from "./FoodConfirmation";
 import { foodQuantity } from "./quantity";
-import { createNutritionLookup, matchNutrition } from "./automaticNutrition";
+import { createNutritionLookup, foodSearchTerm, nutritionPortion, rankedFoods } from "./automaticNutrition";
 
 type Speech = {
   lang: string;
@@ -44,11 +44,11 @@ export default function FoodPage() {
     if (saving || !draft.length || draft.some((item) => !item.name.trim())) return;
     setSaving(true);
     try {
-      const items = await Promise.all(draft.map(async ({ name, quantity, nutrition, preparation, nutritionSource, skipAuto }) => {
+      const items = await Promise.all(draft.map(async ({ name, quantity, nutrition, preparation, nutritionSource, skipAuto, foodChoice, portionInput }) => {
         const item = { name: name.trim(), quantity: foodQuantity(quantity), nutrition, preparation, nutritionSource };
         if (nutritionSource || skipAuto) return item;
-        const result = matchNutrition(item.name, item.quantity, await lookup(item.name));
-        return result.kind === "matched" ? { ...item, nutritionSource: result.selection } : item;
+        const food = foodChoice ?? rankedFoods(item.name, await lookup(foodSearchTerm(item.name)), item.quantity).preferred;
+        return food ? { ...item, nutritionSource: nutritionPortion(food, item.quantity, portionInput) } : item;
       }));
       await record("meals", { original, items });
       setDraft([]);
@@ -78,7 +78,7 @@ export default function FoodPage() {
     }
     setOriginal(value);
     setDraft(parseMeal(value).map(makeDraft));
-    bot("아래 음식과 수량이 맞나요? 수정하거나 다시 말할 수 있어요.");
+    bot("아래 음식과 섭취량이 맞나요? 선택한 식품과 섭취량을 바로 수정할 수 있어요.");
   }
 
   function listen() {
