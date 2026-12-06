@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Feedback, Heading } from "@/components/JournalUI";
 import { record, useJournal } from "@/lib/journal";
 import { command, parseMeal } from "./parse";
 import { MealHistory, TodayNutrition } from "./MealNutrition";
 import { FoodConfirmation, makeDraft, type FoodDraft } from "./FoodConfirmation";
 import { foodQuantity } from "./quantity";
-import { createNutritionLookup, foodSearchTerm, nutritionPortion, rankedFoods } from "./automaticNutrition";
+import { createNutritionLookup, foodSearchTerm, normalizeFoodName, nutritionPortion, rankedFoods } from "./automaticNutrition";
+import { recentFoods } from "./recentFoods";
 
 type Speech = {
   lang: string;
@@ -20,6 +21,7 @@ type SpeechWindow = Window & { SpeechRecognition?: new () => Speech; webkitSpeec
 
 export default function FoodPage() {
   const { meals } = useJournal();
+  const recent = useMemo(() => recentFoods(meals), [meals]);
   const [input, setInput] = useState("");
   const [draft, setDraft] = useState<FoodDraft[]>([]);
   const [lookup] = useState(createNutritionLookup);
@@ -44,8 +46,8 @@ export default function FoodPage() {
     if (saving || !draft.length || draft.some((item) => !item.name.trim())) return;
     setSaving(true);
     try {
-      const items = await Promise.all(draft.map(async ({ name, quantity, nutrition, preparation, nutritionSource, skipAuto, foodChoice, portionInput }) => {
-        const item = { name: name.trim(), quantity: foodQuantity(quantity), nutrition, preparation, nutritionSource };
+      const items = await Promise.all(draft.map(async ({ name, enteredName, quantity, nutrition, preparation, nutritionSource, skipAuto, foodChoice, portionInput }) => {
+        const item = { name: name.trim(), enteredName, quantity: foodQuantity(quantity), nutrition, preparation, nutritionSource };
         if (nutritionSource || skipAuto) return item;
         const food = foodChoice ?? rankedFoods(item.name, await lookup(foodSearchTerm(item.name)), item.quantity).preferred;
         return food ? { ...item, nutritionSource: nutritionPortion(food, item.quantity, portionInput) } : item;
@@ -77,7 +79,7 @@ export default function FoodPage() {
       return;
     }
     setOriginal(value);
-    setDraft(parseMeal(value).map(makeDraft));
+    setDraft(parseMeal(value).map((item) => makeDraft(item, recent.get(normalizeFoodName(item.name))?.food)));
     bot("아래 음식과 섭취량이 맞나요? 선택한 식품과 섭취량을 바로 수정할 수 있어요.");
   }
 

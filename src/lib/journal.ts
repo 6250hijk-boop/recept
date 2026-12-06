@@ -9,7 +9,7 @@ export type BowelDetails = { bristol?: number; amount?: number; urgency?: boolea
 export type Bowel = Timed & BowelDetails & { bristol: number };
 export type Status = Timed & BowelDetails & { score: number; sleep?: number; stress?: number; water?: number };
 export const nutrients = { insoluble: "불용성 식이섬유 (g)", soluble: "수용성 식이섬유 (g)", fat: "지방 (g)", lactose: "유당 (0/1)", fodmap: "FODMAP (0–3)", spice: "매운맛 (0–3)", caffeine: "카페인 (mg)", alcohol: "알코올 (g)", sweetener: "당알코올·인공감미료 (0/1)" };
-export type Food = { name: string; quantity: string; nutrition?: Partial<Record<keyof typeof nutrients, number>>; preparation?: string; nutritionSource?: MfdsSelection };
+export type Food = { name: string; enteredName?: string; quantity: string; nutrition?: Partial<Record<keyof typeof nutrients, number>>; preparation?: string; nutritionSource?: MfdsSelection };
 export type Journal = {
   states: Status[];
   bowels: Bowel[];

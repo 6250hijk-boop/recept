@@ -38,8 +38,9 @@ export function FoodReviewRow({ item, index, lookup, update, remove, review }: {
   return <tr>
     <td>
       <input aria-label={`음식 ${index + 1} 이름`} value={item.name} onChange={(event) => update({
-        name: event.target.value, foodChoice: undefined, portionInput: undefined, nutritionSource: undefined, skipAuto: false,
+        name: event.target.value, foodChoice: undefined, portionInput: undefined, nutritionSource: undefined, skipAuto: false, recent: false,
       })} />
+      {item.recent && <small className="automatic-nutrition">최근 저장한 음식 사용</small>}
       {item.skipAuto ? <small className="automatic-nutrition">
         <button type="button" className="nutrition-review" onClick={() => update({ skipAuto: false })}>영양성분 다시 연결</button>
       </small> : query && <div className="automatic-nutrition">

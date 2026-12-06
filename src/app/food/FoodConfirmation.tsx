@@ -8,9 +8,13 @@ import { foodQuantity } from "./quantity";
 import { FoodReviewRow } from "./FoodReviewRow";
 import type { MfdsFood } from "@/lib/nutrition";
 import type { LookupNutrition } from "./automaticNutrition";
+import { recentFoodDefaults } from "./recentFoods";
 
-export type FoodDraft = Food & { draftId: string; skipAuto?: boolean; foodChoice?: MfdsFood; portionInput?: string };
-export const makeDraft = (item: Food): FoodDraft => ({ ...item, quantity: foodQuantity(item.quantity), draftId: crypto.randomUUID() });
+export type FoodDraft = Food & { draftId: string; skipAuto?: boolean; foodChoice?: MfdsFood; portionInput?: string; recent?: boolean };
+export function makeDraft(item: Food, previous?: Food): FoodDraft {
+  const defaults = recentFoodDefaults(item, previous);
+  return { ...defaults, quantity: foodQuantity(defaults.quantity), draftId: crypto.randomUUID() };
+}
 
 type Props = {
   items: FoodDraft[];

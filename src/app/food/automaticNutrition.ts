@@ -31,7 +31,7 @@ export function createNutritionLookup(): LookupNutrition {
   };
 }
 
-const normalize = (name: string) => name.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+export const normalizeFoodName = (name: string) => name.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const aliases: Record<string, { query: string; representative: string }> = {
   카레: { query: "카레", representative: "카레라이스" },
   도너츠: { query: "도넛", representative: "도넛_링도넛" },
@@ -41,20 +41,20 @@ const aliases: Record<string, { query: string; representative: string }> = {
 };
 
 export function foodSearchTerm(name: string) {
-  const key = normalize(name);
+  const key = normalizeFoodName(name);
   return Object.hasOwn(aliases, key) ? aliases[key].query : name.trim();
 }
 
 export function rankedFoods(name: string, search: NutritionPage, quantity: string) {
-  const term = normalize(name);
+  const term = normalizeFoodName(name);
   if (!term) return { options: [], preferred: undefined };
   const alias = Object.hasOwn(aliases, term) ? aliases[term] : undefined;
-  const canonical = normalize(alias?.query ?? name);
-  const representative = normalize(alias?.representative ?? name);
+  const canonical = normalizeFoodName(alias?.query ?? name);
+  const representative = normalizeFoodName(alias?.representative ?? name);
   const explicit = readMeasure(quantity);
 
   const ranked = [...new Map(search.results.map((food) => [food.code, food])).values()].map((food) => {
-    const name = normalize(food.name);
+    const name = normalizeFoodName(food.name);
     const generic = food.category === "품목대표" && !food.manufacturer;
     let score = 0;
     if (generic && name === representative) score = 100;
