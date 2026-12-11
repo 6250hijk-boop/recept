@@ -1,6 +1,7 @@
 package app.recept.journal;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
@@ -181,7 +182,7 @@ public final class MainActivity extends Activity {
     }
 
     private void status(JavaScriptReplyProxy reply) {
-        if (reply == null) return;
+        if (reply == null || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
         boolean allowed = ReminderReceiver.canNotify(this);
         reply.postMessage("{\"type\":\"status\",\"enabled\":" + (allowed && ReminderReceiver.isEnabled(this))
                 + ",\"allowed\":" + allowed + "}");
@@ -237,6 +238,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    @SuppressLint("GestureBackNavigation") // Android 13 and newer use the registered OnBackInvokedCallback.
     public void onBackPressed() {
         goBack();
     }

@@ -6,6 +6,7 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:icon="@drawable/ic_journal"
         android:label="나의 장 일지"
