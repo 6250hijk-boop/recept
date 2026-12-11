@@ -5,10 +5,12 @@ import { Feedback, Heading } from "@/components/JournalUI";
 import { syncNow, useSyncInfo } from "@/lib/cloud-journal";
 import { importLocalRecords, useLocalRecordCount } from "@/lib/journal";
 import { supabase } from "@/lib/supabase";
+import { sendAndroid, useAndroidApp } from "@/lib/android-bridge";
 
 export default function SyncPage() {
   const { mode, email, pending, syncing, error } = useSyncInfo();
   const localCount = useLocalRecordCount();
+  const android = useAndroidApp();
   const [address, setAddress] = useState("");
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState(false);
@@ -35,12 +37,14 @@ export default function SyncPage() {
           options: { emailRedirectTo: window.location.origin + "/sync" },
         });
         if (error) throw error;
+        if (android) return "이메일에서 로그인 링크 주소를 복사하고 아래 ‘로그인 링크 붙여넣기’를 눌러 주세요.";
         return "로그인 링크를 보냈어요. 이메일을 확인하고 이 요청을 보낸 브라우저에서 링크를 여세요.";
       });
     }}>
       <label>이메일<input type="email" value={address} onChange={(event) => setAddress(event.target.value)} autoComplete="email" required /></label>
       <button className="primary" disabled={working}>로그인 링크 보내기</button>
       <Feedback message={message} />
+      {android && <button type="button" onClick={() => sendAndroid({ type: "loginLink" })}>로그인 링크 붙여넣기</button>}
     </form> : <>
       <section className="card">
         <h2>로그인 계정</h2><p>{email}</p>

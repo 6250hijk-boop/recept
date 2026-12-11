@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { DeleteRecord } from "@/components/DeleteRecord";
 import { Feedback } from "@/components/JournalUI";
+import { AndroidReminderControls } from "@/components/AndroidReminders";
 import { record, useJournal } from "@/lib/journal";
 
 export function MedicationSchedules() {
@@ -46,6 +47,7 @@ export function MedicationSchedules() {
       <button className="primary" disabled={saving || !localTime}>예약 추가</button>
     </form> : <p>복약 예약을 추가하려면 먼저 약을 등록해 주세요.</p>}
     <Feedback message={message} />
+    <AndroidReminderControls />
     {schedules.length > 0 && <ul className="history">
       {schedules.map((schedule) => {
         const name = medicines.find((medicine) => medicine.id === schedule.medicineId)?.name ?? "삭제된 약";

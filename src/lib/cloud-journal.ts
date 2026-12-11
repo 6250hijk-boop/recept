@@ -6,8 +6,8 @@ import { supabase, syncConfigured } from "./supabase";
 
 export const journalChange = "ibd-journal-change";
 type Mode = "unconfigured" | "starting" | "guest" | "account" | "unavailable";
-type SyncInfo = { mode: Mode; email?: string; pending: number; syncing: boolean; error: boolean };
-const initial: SyncInfo = { mode: syncConfigured ? "starting" : "unconfigured", pending: 0, syncing: false, error: false };
+type SyncInfo = { mode: Mode; email?: string; pending: number; syncing: boolean; error: boolean; loaded: boolean };
+const initial: SyncInfo = { mode: syncConfigured ? "starting" : "unconfigured", pending: 0, syncing: false, error: false, loaded: false };
 let info = initial;
 let account: string | undefined;
 let started = false;
@@ -54,7 +54,7 @@ function authChanged(session: Session | null, deferSync: (id: string) => void) {
   if (account === id && (info.mode === "account" || info.mode === "guest")) return;
   account = id;
   remoteRows = [];
-  info = { mode: id ? "account" : "guest", email: session?.user.email, pending: 0, syncing: false, error: false };
+  info = { mode: id ? "account" : "guest", email: session?.user.email, pending: 0, syncing: false, error: false, loaded: false };
   refresh();
   if (id) deferSync(id);
 }
@@ -147,6 +147,7 @@ async function runSync(id: string): Promise<boolean> {
     const rows = await pull(id);
     if (account !== id) return false;
     remoteRows = rows;
+    info = { ...info, loaded: true };
     if (deletionFailed) info = { ...info, error: true };
     return !deletionFailed;
   } catch {
