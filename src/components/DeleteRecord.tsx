@@ -18,7 +18,7 @@ export function DeleteRecord({ kind, id, label }: {
       setError("");
       try { await removeRecord(kind, id); }
       catch (cause) {
-        setError(cause instanceof Error && cause.message === "이 약의 복용 기록을 먼저 삭제해 주세요."
+        setError(cause instanceof Error && ["이 약의 복용 기록을 먼저 삭제해 주세요.", "이 약의 복약 예약을 먼저 삭제해 주세요."].includes(cause.message)
           ? cause.message : "기록을 삭제하지 못했어요. 다시 시도해 주세요.");
       } finally { setDeleting(false); }
     }}>{deleting ? "삭제 중" : "삭제"}</button>

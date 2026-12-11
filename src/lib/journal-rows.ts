@@ -1,6 +1,8 @@
 import type { Journal, Timed } from "./journal";
 
-export const emptyJournal: Journal = { states: [], bowels: [], weights: [], medicines: [], doses: [], meals: [] };
+export const emptyJournal: Journal = {
+  states: [], bowels: [], weights: [], medicines: [], doses: [], medicationSchedules: [], injections: [], meals: [],
+};
 export type JournalKind = keyof Journal;
 export type JournalRow = { id: string; kind: JournalKind; recorded_at: string; payload: Record<string, unknown> };
 const kinds = Object.keys(emptyJournal) as JournalKind[];

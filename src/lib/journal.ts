@@ -1,6 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import type { MfdsSelection } from "./nutrition";
+import type { InjectionSite } from "@/app/injection/sites";
 import { accountForRecord, getAccountJournal, journalChange, queueRows, subscribeJournal, syncNow } from "./cloud-journal";
 import { emptyJournal, journalFromRows, journalRows, removedRow, toRow, withStorageLock } from "./journal-rows";
 
@@ -16,6 +17,8 @@ export type Journal = {
   weights: (Timed & { tenths: number })[];
   medicines: (Timed & { name: string })[];
   doses: (Timed & { medicineId: string })[];
+  medicationSchedules: (Timed & { medicineId: string; localTime: string })[];
+  injections: (Timed & { site: InjectionSite })[];
   meals: (Timed & { items: Food[]; original: string })[];
 };
 
@@ -63,6 +66,14 @@ export async function record<K extends keyof Journal>(list: K, data: Omit<Journa
     if (list === "medicines" && "name" in data && journal.medicines.some((item) => item.name.toLowerCase() === String(data.name).toLowerCase())) {
       throw new Error("이미 추가한 약이에요.");
     }
+    if (list === "medicationSchedules" && "medicineId" in data && "localTime" in data) {
+      if (!journal.medicines.some((medicine) => medicine.id === data.medicineId)) {
+        throw new Error("등록된 약을 선택해 주세요.");
+      }
+      if (journal.medicationSchedules.some((schedule) => schedule.medicineId === data.medicineId && schedule.localTime === data.localTime)) {
+        throw new Error("이 약에 같은 시간이 이미 예약되어 있어요.");
+      }
+    }
     const entry = { ...data, id: crypto.randomUUID(), at: new Date().toISOString() };
     if (account) {
       await queueRows([toRow(list, entry)], account);
@@ -83,6 +94,9 @@ export async function removeRecord(list: keyof Journal | "legacy-bowel", id: str
     if (!entry) return;
     if (list === "medicines" && journal.doses.some((dose) => dose.medicineId === id)) {
       throw new Error("이 약의 복용 기록을 먼저 삭제해 주세요.");
+    }
+    if (list === "medicines" && journal.medicationSchedules.some((schedule) => schedule.medicineId === id)) {
+      throw new Error("이 약의 복약 예약을 먼저 삭제해 주세요.");
     }
     const removal = removedRow(kind, entry, list === "legacy-bowel");
     if (account) {

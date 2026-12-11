@@ -9,6 +9,7 @@ const tabs = [
   ["/food", "◒", "음식", "음성·텍스트 기록"],
   ["/weight", "↗", "체중", "kg 단위 기록"],
   ["/medication", "✚", "복약", "약별 복용 기록"],
+  ["/injection", "◉", "주사", "부위 순서와 최근 기록"],
 ];
 
 export default function Home() {

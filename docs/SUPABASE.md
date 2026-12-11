@@ -4,6 +4,8 @@
 
 Supabase SQL Editor에서 [journal.sql](../supabase/journal.sql)을 실행합니다. 이어서 [journal-delete.sql](../supabase/journal-delete.sql)을 실행해 계정 기록 삭제를 활성화합니다. 기본 스크립트는 `public.ibd_journal_entries` 테이블과 접근 정책을 설정합니다. 로그인한 사용자는 자기 계정의 기록만 읽고 추가할 수 있습니다.
 
+이미 설정한 프로젝트도 복약 예약·주사 기록의 동기화를 활성화하려면 최신 `journal.sql`을 다시 실행합니다. 기존 기록은 유지됩니다.
+
 **Authentication → URL Configuration**에서 운영 Site URL을 `https://recept-two.vercel.app`으로, Redirect URLs에 `https://recept-two.vercel.app/sync`를 추가합니다. 로컬 개발에도 로그인하려면 로컬 주소의 `/sync`도 추가합니다. Email 로그인과 가입을 활성화하고 이메일 템플릿에서 매직 링크(`{{ .ConfirmationURL }}`)를 사용합니다.
 
 프로젝트 팀에 속하지 않는 이메일도 로그인할 수 있게 하려면 [Supabase Auth의 SMTP 설정](https://supabase.com/docs/guides/auth/auth-smtp)을 적용합니다.

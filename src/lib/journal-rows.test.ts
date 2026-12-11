@@ -1,8 +1,27 @@
 import { expect, it } from "vitest";
+import { nextInjectionSite } from "../app/injection/sites";
+import type { Journal } from "./journal";
 import { emptyJournal, journalFromRows, journalRows, mergeRows, removedRow, toRow } from "./journal-rows";
 
 const early = "2026-09-03T08:00:00.000Z";
 const late = "2026-09-03T12:00:00.000Z";
+
+it("복약 예약과 주사 부위를 동기화하고 최신 주사 부위 기준으로 순환한다", () => {
+  const journal: Journal = {
+    ...emptyJournal,
+    medicationSchedules: [{ id: "schedule", at: early, medicineId: "medicine", localTime: "08:30" }],
+    injections: [
+      { id: "first", at: early, site: "우상복" },
+      { id: "latest", at: late, site: "좌허앞" },
+    ],
+  };
+  const synced = journalFromRows(journalRows(journal));
+  expect(synced.medicationSchedules).toEqual(journal.medicationSchedules);
+  expect(synced.injections).toEqual([...journal.injections].reverse());
+  expect(nextInjectionSite(synced.injections[0].site)).toBe("우상복");
+  expect(nextInjectionSite("우상복")).toBe("좌상복");
+  expect(nextInjectionSite()).toBe("우상복");
+});
 
 it("기존 기록의 ID, 시각과 약·복용 기록의 연결을 보존한다", () => {
   const source = {
