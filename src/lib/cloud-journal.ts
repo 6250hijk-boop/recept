@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Session } from "@supabase/supabase-js";
 import type { Journal } from "./journal";
-import { emptyJournal, journalFromRows, mergeRows, rowChange, withStorageLock, type JournalRow } from "./journal-rows";
+import { emptyJournal, journalFromRows, mergeRows, removedRow, rowChange, withStorageLock, type JournalRow } from "./journal-rows";
 import { supabase, syncConfigured } from "./supabase";
 
 export const journalChange = "ibd-journal-change";
@@ -106,17 +106,35 @@ async function pull(id: string) {
 }
 
 async function acknowledge(id: string, batch: JournalRow[]) {
-  const uploaded = new Map(batch.map((row) => [row.id, rowChange(row)]));
+  const uploaded = new Map(batch.map((row) => [row.id, JSON.stringify(row)]));
   const key = outboxKey(id);
   await withStorageLock(key, () => {
     if (account === id) remoteRows = mergeRows(remoteRows, batch);
-    const left = pendingFor(id).filter((row) => {
-      const synced = uploaded.get(row.id);
-      return synced === undefined || rowChange(row) > synced;
-    });
+    const left = pendingFor(id).filter((row) => uploaded.get(row.id) !== JSON.stringify(row));
     if (left.length) localStorage.setItem(key, JSON.stringify(left));
     else localStorage.removeItem(key);
   });
+}
+
+async function syncEdit(id: string, { edit, ...row }: JournalRow) {
+  const table = () => supabase().from("ibd_journal_entries");
+  // An edit can replace an offline creation before its first upload.
+  const { error: insertError } = await table().upsert({ ...row, user_id: id }, {
+    onConflict: "user_id,id", ignoreDuplicates: true,
+  }).abortSignal(AbortSignal.timeout(12_000));
+  if (insertError) throw insertError;
+
+  const bowelDeleted = '{"_bowelDeleted":true}';
+  const update = (payload: JournalRow["payload"]) => table()
+    .update({ recorded_at: row.recorded_at, payload }).eq("user_id", id).eq("id", row.id)
+    .eq("kind", row.kind).not("payload", "cs", '{"_deleted":true}');
+  const { error } = await update(row.payload).not("payload", "cs", bowelDeleted).abortSignal(AbortSignal.timeout(12_000));
+  if (error) throw error;
+  if (row.kind === "states" && edit === "record") {
+    const kept = removedRow(row.kind, { ...row.payload, id: row.id, at: row.recorded_at }, true);
+    const { error } = await update(kept.payload).contains("payload", { _bowelDeleted: true }).abortSignal(AbortSignal.timeout(12_000));
+    if (error) throw error;
+  }
 }
 
 async function runSync(id: string): Promise<boolean> {
@@ -124,7 +142,7 @@ async function runSync(id: string): Promise<boolean> {
   refresh();
   try {
     const pending = pendingFor(id);
-    const additions = pending.filter((row) => rowChange(row) === 0);
+    const additions = pending.filter((row) => rowChange(row) === 0 && !row.edit);
     for (let index = 0; index < additions.length; index += 100) {
       if (account !== id) return false;
       const batch = additions.slice(index, index + 100);
@@ -141,6 +159,12 @@ async function runSync(id: string): Promise<boolean> {
         kept_state: rowChange(row) === 1 ? row.payload : null,
       }).abortSignal(AbortSignal.timeout(12_000));
       if (error) { deletionFailed = true; continue; }
+      if (row.edit) continue;
+      await acknowledge(id, [row]);
+    }
+    for (const row of pending.filter((item) => item.edit)) {
+      if (account !== id || deletionFailed) break;
+      await syncEdit(id, row);
       await acknowledge(id, [row]);
     }
     if (account !== id) return false;

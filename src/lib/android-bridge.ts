@@ -19,7 +19,7 @@ export function useAndroidApp() {
   return useSyncExternalStore(subscribe, () => !!window.JournalAndroid, () => false);
 }
 
-export function sendAndroid(message: { type: "schedules"; times: string[] }
+export function sendAndroid(message: { type: "schedules"; times: string[]; entries: string[] }
   | { type: "loginLink" | "status" | "enable" | "disable" | "settings" }) {
   window.JournalAndroid?.postMessage(JSON.stringify(message));
 }

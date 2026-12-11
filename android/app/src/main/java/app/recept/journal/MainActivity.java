@@ -153,7 +153,8 @@ public final class MainActivity extends Activity {
                     status(reply);
                     break;
                 case "schedules":
-                    ReminderReceiver.replaceTimes(this, message.optJSONArray("times"));
+                    ReminderReceiver.replaceSchedules(this, message.has("entries")
+                            ? message.optJSONArray("entries") : message.optJSONArray("times"));
                     break;
                 case "enable":
                     ReminderReceiver.createChannel(this);
@@ -185,7 +186,7 @@ public final class MainActivity extends Activity {
         if (reply == null || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
         boolean allowed = ReminderReceiver.canNotify(this);
         reply.postMessage("{\"type\":\"status\",\"enabled\":" + (allowed && ReminderReceiver.isEnabled(this))
-                + ",\"allowed\":" + allowed + "}");
+                + ",\"allowed\":" + allowed + ",\"recurring\":true}");
     }
 
     private void pasteLoginLink() {

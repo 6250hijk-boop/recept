@@ -13,7 +13,7 @@ import android.net.Uri;
 
 import org.json.JSONArray;
 
-import java.time.LocalTime;
+import java.time.DateTimeException;
 import java.time.ZonedDateTime;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -27,8 +27,14 @@ public final class ReminderReceiver extends BroadcastReceiver {
         return context.getSharedPreferences("reminders", Context.MODE_PRIVATE);
     }
 
-    private static Set<String> times(Context context) {
+    private static Set<String> entries(Context context) {
         return settings(context).getStringSet("times", Collections.emptySet());
+    }
+
+    private static Set<String> times(Set<String> entries) {
+        Set<String> times = new LinkedHashSet<>();
+        for (String entry : entries) times.add(ReminderSchedule.parse(entry).time());
+        return times;
     }
 
     static boolean isEnabled(Context context) {
@@ -53,25 +59,25 @@ public final class ReminderReceiver extends BroadcastReceiver {
         reschedule(context);
     }
 
-    static void replaceTimes(Context context, JSONArray values) {
-        if (values == null || values.length() > 1440) return;
+    static void replaceSchedules(Context context, JSONArray values) {
+        if (values == null || values.length() > 10000) return;
         Set<String> updated = new LinkedHashSet<>();
         for (int index = 0; index < values.length(); index++) {
             String value = values.optString(index);
-            if (!value.matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]")) return;
+            try {
+                ReminderSchedule.parse(value);
+            } catch (IllegalArgumentException | DateTimeException invalid) {
+                return;
+            }
             updated.add(value);
         }
-        Set<String> previous = times(context);
+        Set<String> previous = entries(context);
         if (previous.equals(updated)) return;
         settings(context).edit().putStringSet("times", updated).apply();
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
-        for (String time : previous) {
-            if (!updated.contains(time)) alarms.cancel(operation(context, time));
-        }
+        for (String time : times(previous)) alarms.cancel(operation(context, time));
         if (isEnabled(context)) {
-            for (String time : updated) {
-                if (!previous.contains(time)) schedule(context, time);
-            }
+            for (String time : times(updated)) schedule(context, time);
         }
     }
 
@@ -83,16 +89,20 @@ public final class ReminderReceiver extends BroadcastReceiver {
 
     private static void schedule(Context context, String time) {
         ZonedDateTime now = ZonedDateTime.now();
-        LocalTime local = LocalTime.parse(time);
-        ZonedDateTime next = now.toLocalDate().atTime(local).atZone(now.getZone());
-        if (!next.isAfter(now)) next = now.toLocalDate().plusDays(1).atTime(local).atZone(now.getZone());
-        context.getSystemService(AlarmManager.class).setAndAllowWhileIdle(
+        ZonedDateTime next = null;
+        for (String entry : entries(context)) {
+            ReminderSchedule schedule = ReminderSchedule.parse(entry);
+            if (!schedule.time().equals(time)) continue;
+            ZonedDateTime candidate = schedule.nextAfter(now);
+            if (next == null || candidate.isBefore(next)) next = candidate;
+        }
+        if (next != null) context.getSystemService(AlarmManager.class).setAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP, next.toInstant().toEpochMilli(), operation(context, time));
     }
 
     private static void reschedule(Context context) {
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
-        for (String time : times(context)) {
+        for (String time : times(entries(context))) {
             alarms.cancel(operation(context, time));
             if (isEnabled(context)) schedule(context, time);
         }
@@ -105,7 +115,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
             return;
         }
         String time = intent.getStringExtra("time");
-        if (time == null || !isEnabled(context) || !times(context).contains(time)) return;
+        if (time == null || !isEnabled(context) || !times(entries(context)).contains(time)) return;
         schedule(context, time);
         if (!canNotify(context)) return;
         createChannel(context);

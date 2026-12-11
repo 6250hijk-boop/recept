@@ -52,3 +52,17 @@ it("원격 기록과 대기 기록을 합칠 때 같은 ID를 중복하지 않�
   const rows = mergeRows([first], [second, { ...first, recorded_at: late }]);
   expect(journalFromRows(rows).weights.map(({ id, at }) => [id, at])).toEqual([["second", late], ["first", early]]);
 });
+
+it("대기 중인 수정은 같은 기록을 갱신하고 삭제된 기록을 되살리지 않는다", () => {
+  const status = { id: "old", at: early, score: 5, bristol: 6 };
+  const original = toRow("states", status);
+  const updated = { ...status, at: late, score: 3 };
+  const edit = { ...toRow("states", updated), edit: "record" as const };
+  const cleared = removedRow("states", status, true);
+  const deleted = removedRow("states", status);
+  expect(journalFromRows(mergeRows([original], [edit])).states).toEqual([{ ...status, at: late, score: 3 }]);
+  expect(journalFromRows(mergeRows([deleted], [edit])).states).toEqual([]);
+  expect(journalFromRows(mergeRows([cleared], [edit])).states).toEqual([{ id: "old", at: late, score: 3 }]);
+  expect(mergeRows([edit], [cleared])[0].edit).toBe("record");
+  expect(mergeRows([cleared], [{ ...edit, edit: "bowel" }])).toEqual([cleared]);
+});

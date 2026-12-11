@@ -15,6 +15,12 @@ it("실제 섭취량을 환산하며 직접 입력한 0g을 우선한다", () =>
   expect(foodNutrients(item)).toEqual({ energy: 50, fat: 0, sodium: 50, spice: 3 });
 });
 
+it("저장된 식사를 수정하면 DB 성분을 덮어쓰거나 비울 수 있다", () => {
+  const edited: Food = { ...item, nutritionOverrides: { energy: 80, sodium: null, spice: 0 } };
+  expect(foodNutrients(edited)).toEqual({ energy: 80, fat: 0, spice: 0 });
+  expect(foodNutrients(item)).toEqual({ energy: 50, fat: 0, sodium: 50, spice: 3 });
+});
+
 it("오늘 모든 음식에서 확인된 성분만 합산하고 반영 음식 수를 따로 센다", () => {
   const start = Date.UTC(2026, 11, 6);
   const end = start + 86_400_000;

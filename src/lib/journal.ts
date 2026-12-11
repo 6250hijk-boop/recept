@@ -1,6 +1,8 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import type { MfdsSelection } from "./nutrition";
+import type { Nutrient } from "./food-nutrition";
+import { reminderKey, type MedicationRepeat } from "./medication-repeat";
 import type { InjectionSite } from "@/app/injection/sites";
 import { accountForRecord, getAccountJournal, journalChange, queueRows, subscribeJournal, syncNow } from "./cloud-journal";
 import { emptyJournal, journalFromRows, journalRows, removedRow, toRow, withStorageLock } from "./journal-rows";
@@ -10,14 +12,14 @@ export type BowelDetails = { bristol?: number; amount?: number; urgency?: boolea
 export type Bowel = Timed & BowelDetails & { bristol: number };
 export type Status = Timed & BowelDetails & { score: number; sleep?: number; stress?: number; water?: number };
 export const nutrients = { insoluble: "불용성 식이섬유 (g)", soluble: "수용성 식이섬유 (g)", fat: "지방 (g)", lactose: "유당 (0/1)", fodmap: "FODMAP (0–3)", spice: "매운맛 (0–3)", caffeine: "카페인 (mg)", alcohol: "알코올 (g)", sweetener: "당알코올·인공감미료 (0/1)" };
-export type Food = { name: string; enteredName?: string; quantity: string; nutrition?: Partial<Record<keyof typeof nutrients, number>>; preparation?: string; nutritionSource?: MfdsSelection };
+export type Food = { name: string; enteredName?: string; quantity: string; nutrition?: Partial<Record<keyof typeof nutrients, number>>; preparation?: string; nutritionSource?: MfdsSelection; nutritionOverrides?: Partial<Record<Nutrient, number | null>> };
 export type Journal = {
   states: Status[];
   bowels: Bowel[];
   weights: (Timed & { tenths: number })[];
   medicines: (Timed & { name: string })[];
   doses: (Timed & { medicineId: string })[];
-  medicationSchedules: (Timed & { medicineId: string; localTime: string })[];
+  medicationSchedules: (Timed & { medicineId: string; localTime: string; repeat?: MedicationRepeat; startDate?: string })[];
   injections: (Timed & { site: InjectionSite })[];
   meals: (Timed & { items: Food[]; original: string })[];
 };
@@ -66,12 +68,13 @@ export async function record<K extends keyof Journal>(list: K, data: Omit<Journa
     if (list === "medicines" && "name" in data && journal.medicines.some((item) => item.name.toLowerCase() === String(data.name).toLowerCase())) {
       throw new Error("이미 추가한 약이에요.");
     }
-    if (list === "medicationSchedules" && "medicineId" in data && "localTime" in data) {
-      if (!journal.medicines.some((medicine) => medicine.id === data.medicineId)) {
+    if (list === "medicationSchedules") {
+      const schedule = data as Omit<Journal["medicationSchedules"][number], keyof Timed>;
+      if (!journal.medicines.some((medicine) => medicine.id === schedule.medicineId)) {
         throw new Error("등록된 약을 선택해 주세요.");
       }
-      if (journal.medicationSchedules.some((schedule) => schedule.medicineId === data.medicineId && schedule.localTime === data.localTime)) {
-        throw new Error("이 약에 같은 시간이 이미 예약되어 있어요.");
+      if (journal.medicationSchedules.some((item) => item.medicineId === schedule.medicineId && reminderKey(item) === reminderKey(schedule))) {
+        throw new Error("이 약에 같은 복약 예약이 이미 있어요.");
       }
     }
     const entry = { ...data, id: crypto.randomUUID(), at: new Date().toISOString() };
@@ -79,7 +82,46 @@ export async function record<K extends keyof Journal>(list: K, data: Omit<Journa
       await queueRows([toRow(list, entry)], account);
       return;
     }
-    localStorage.setItem(key, JSON.stringify({ ...journal, [list]: [entry, ...journal[list]] }));
+    localStorage.setItem(key, JSON.stringify(journalFromRows([toRow(list, entry), ...journalRows(journal)])));
+    window.dispatchEvent(new Event(journalChange));
+  });
+}
+
+export async function updateRecord<K extends keyof Journal>(
+  list: K,
+  id: string,
+  at: string,
+  data: Partial<Omit<Journal[K][number], keyof Timed>>,
+  legacyBowel = false,
+) {
+  const account = accountForRecord();
+  await withStorageLock(key, async () => {
+    if (account !== accountForRecord()) throw new Error("로그인 상태가 바뀌었어요.");
+    const journal = snapshot();
+    const entry = journal[list].find((item) => item.id === id);
+    if (!entry || (legacyBowel && "score" in entry && entry.bristol === undefined && entry.amount === undefined)) {
+      throw new Error("수정할 기록을 찾을 수 없어요.");
+    }
+    if (list === "medicines" && "name" in data && journal.medicines.some((item) => item.id !== id && item.name.toLowerCase() === String(data.name).toLowerCase())) {
+      throw new Error("이미 추가한 약이에요.");
+    }
+    if (list === "medicationSchedules") {
+      const previous = entry as Journal["medicationSchedules"][number];
+      const schedule = { ...previous, ...data };
+      if (schedule.medicineId !== previous.medicineId && !journal.medicines.some((medicine) => medicine.id === schedule.medicineId)) {
+        throw new Error("등록된 약을 선택해 주세요.");
+      }
+      if (journal.medicationSchedules.some((item) => item.id !== id && item.medicineId === schedule.medicineId && reminderKey(item) === reminderKey(schedule))) {
+        throw new Error("이 약에 같은 복약 예약이 이미 있어요.");
+      }
+    }
+    const row = toRow(list, { ...entry, ...data, at });
+    if (account) {
+      await queueRows([{ ...row, edit: legacyBowel ? "bowel" : "record" }], account);
+      return;
+    }
+    const rows = journalRows(journal).map((existing) => existing.id === id ? row : existing);
+    localStorage.setItem(key, JSON.stringify(journalFromRows(rows)));
     window.dispatchEvent(new Event(journalChange));
   });
 }

@@ -165,7 +165,7 @@ legend, summary { font-weight: 750; }
 summary { cursor: pointer; padding-block: .55rem; }
 details .field-grid { margin-block: .45rem .75rem; }
 .score-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .45rem; margin-top: .65rem; }
-.score-grid button, .medicines button { display: grid; gap: .15rem; min-height: 3.85rem; line-height: 1.35; }
+.score-grid button, .medicines button, .medicines .button { display: grid; gap: .15rem; min-height: 3.85rem; line-height: 1.35; }
 .score-grid button { padding-inline: .25rem; }
 .score-grid strong { font-size: 1.3rem; }
 .medicines { align-items: stretch; }
@@ -178,6 +178,9 @@ details .field-grid { margin-block: .45rem .75rem; }
 .record-delete { display: grid; justify-items: start; gap: .25rem; }
 .record-delete button { color: #9b2828; }
 .record-delete [role="alert"] { color: #9b2828; }
+.record-editor { order: 1; flex: 1 0 100%; min-width: 0; margin-top: .35rem; padding: .8rem; border: 1px solid var(--line); border-radius: .7rem; }
+.record-editor > fieldset { display: grid; gap: .75rem; }
+.record-editor [role="alert"] { color: #9b2828; }
 .meal-record-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .65rem; }
 .chart {
   display: grid;

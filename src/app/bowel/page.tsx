@@ -4,8 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { Feedback, Heading, History } from "@/components/JournalUI";
 import { DeleteRecord } from "@/components/DeleteRecord";
+import { EditRecord, editNumber } from "@/components/EditRecord";
 import { amounts, bowelFlags, bowelObservations, bristolLabels } from "@/lib/bowel";
-import { dayStart, record, time, useClock, useJournal, type BowelDetails } from "@/lib/journal";
+import { dayStart, record, time, updateRecord, useClock, useJournal, type BowelDetails } from "@/lib/journal";
+
+const flagKeys = Object.keys(bowelFlags) as (keyof typeof bowelFlags)[];
 
 export default function BowelPage() {
   const { states, bowels } = useJournal();
@@ -53,7 +56,7 @@ export default function BowelPage() {
           <option value="">선택 안 함</option>
           {amounts.map((label, i) => <option key={label} value={i + 1}>{label}</option>)}
         </select></label>
-        {(Object.keys(bowelFlags) as (keyof typeof bowelFlags)[]).map((key) => <label key={key}>{bowelFlags[key]}
+        {flagKeys.map((key) => <label key={key}>{bowelFlags[key]}
           <select name={key} value={fields[key] === undefined ? "" : fields[key] ? "yes" : "no"} onChange={(event) =>
             selectField(key, event.target.value ? event.target.value === "yes" : undefined)}>
             <option value="">선택 안 함</option><option value="yes">있음</option><option value="no">없음</option>
@@ -67,6 +70,30 @@ export default function BowelPage() {
       <span>{entry.bristol ? `브리스톨 ${entry.bristol}단계 · ${bristolLabels[entry.bristol - 1]}` : "배변"}{entry.amount && <> · 양 {amounts[entry.amount - 1]}</>}
         {entry.urgency && " · 긴박감"}{entry.pain && " · 복통"}{entry.blood && " · 혈변"}</span>
       <time dateTime={entry.at}>{time(entry.at)}</time>
+      <EditRecord at={entry.at} label="대변 상태 기록" onSave={(at, data) => {
+        const bristol = editNumber(data, "bristol");
+        const amount = editNumber(data, "amount");
+        const flag = (key: string) => data.get(key) ? data.get(key) === "yes" : undefined;
+        const details = { amount, urgency: flag("urgency"), pain: flag("pain"), blood: flag("blood") };
+        if (entry.legacy) return updateRecord("states", entry.id, at, { ...details, bristol }, true);
+        return updateRecord("bowels", entry.id, at, { ...details, bristol });
+      }}>
+        <div className="field-grid">
+          <label>브리스톨 대변 척도<select name="bristol" defaultValue={entry.bristol ?? ""} required={!entry.legacy || entry.bristol !== undefined}>
+            <option value="">대변 형태 선택</option>
+            {bristolLabels.map((label, i) => <option key={label} value={i + 1}>{i + 1}단계 · {label}</option>)}
+          </select></label>
+          <label>배변 양<select name="amount" defaultValue={entry.amount ?? ""} required={entry.legacy && entry.bristol === undefined}>
+            <option value="">선택 안 함</option>
+            {amounts.map((label, i) => <option key={label} value={i + 1}>{label}</option>)}
+          </select></label>
+          {flagKeys.map((key) => <label key={key}>{bowelFlags[key]}
+            <select name={key} defaultValue={entry[key] === undefined ? "" : entry[key] ? "yes" : "no"}>
+              <option value="">선택 안 함</option><option value="yes">있음</option><option value="no">없음</option>
+            </select>
+          </label>)}
+        </div>
+      </EditRecord>
       <DeleteRecord kind={entry.legacy ? "legacy-bowel" : "bowels"} id={entry.id} label="대변 상태 기록" />
     </li>)}</History>
   </>;

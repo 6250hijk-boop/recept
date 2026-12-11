@@ -13,6 +13,11 @@ export function foodNutrients(item: Food): NutrientValues {
     const value = item.nutrition?.[key];
     if (value !== undefined && Number.isFinite(value)) values[key] = value;
   }
+  for (const key of nutrientKeys) {
+    const value = item.nutritionOverrides?.[key];
+    if (value === null) delete values[key];
+    else if (value !== undefined && Number.isFinite(value)) values[key] = value;
+  }
   return values;
 }
 

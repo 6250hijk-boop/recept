@@ -4,7 +4,7 @@ export const emptyJournal: Journal = {
   states: [], bowels: [], weights: [], medicines: [], doses: [], medicationSchedules: [], injections: [], meals: [],
 };
 export type JournalKind = keyof Journal;
-export type JournalRow = { id: string; kind: JournalKind; recorded_at: string; payload: Record<string, unknown> };
+export type JournalRow = { id: string; kind: JournalKind; recorded_at: string; payload: Record<string, unknown>; edit?: "record" | "bowel" };
 const kinds = Object.keys(emptyJournal) as JournalKind[];
 
 export function toRow(kind: JournalKind, { id, at, ...payload }: Timed): JournalRow {
@@ -33,7 +33,16 @@ export function mergeRows(first: JournalRow[], second: JournalRow[]) {
   const rows = new Map(first.map((row) => [row.id, row]));
   for (const row of second) {
     const previous = rows.get(row.id);
-    if (!previous || rowChange(row) > rowChange(previous)) rows.set(row.id, row);
+    if (!previous || rowChange(row) > rowChange(previous)) {
+      rows.set(row.id, previous?.edit && rowChange(row) === 1 && rowChange(previous) === 0
+        ? { ...row, edit: "record" }
+        : row);
+    } else if (row.edit && rowChange(previous) !== 2) {
+      if (rowChange(previous) === 0) rows.set(row.id, row);
+      else if (row.edit === "record") rows.set(row.id, {
+        ...removedRow(row.kind, { ...row.payload, id: row.id, at: row.recorded_at }, true), edit: row.edit,
+      });
+    }
   }
   return [...rows.values()];
 }

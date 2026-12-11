@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { DeleteRecord } from "@/components/DeleteRecord";
+import { EditRecord } from "@/components/EditRecord";
 import { Feedback, Heading } from "@/components/JournalUI";
-import { record, time, useJournal } from "@/lib/journal";
+import { record, time, updateRecord, useJournal } from "@/lib/journal";
 import { injectionSites, nextInjectionSite, type InjectionSite } from "./sites";
 
 export default function InjectionPage() {
@@ -13,13 +14,13 @@ export default function InjectionPage() {
   const [selection, setSelection] = useState<{ latestId?: string; site: InjectionSite }>();
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const site = selection && selection.latestId === latest?.id ? selection.site : nextSite;
+  const site = selection && selection.latestId === latest?.id ? selection.site : "";
 
   return <>
-    <Heading title="주사 기록" />
+    <Heading title="휴미라 주사 기록">실제로 주사한 부위를 선택해 기록하세요.</Heading>
     <form className="card" onSubmit={async (event) => {
       event.preventDefault();
-      if (saving) return;
+      if (saving || !site) return;
       setSaving(true);
       setMessage("");
       try {
@@ -35,14 +36,15 @@ export default function InjectionPage() {
       <h2>다음 순서 <strong>{nextSite}</strong></h2>
       <p>{injectionSites.join(" → ")}</p>
       <label>실제 주사 부위
-        <select value={site} disabled={saving} onChange={(event) => {
+        <select value={site} disabled={saving} required onChange={(event) => {
           const selected = injectionSites.find((item) => item === event.target.value);
-          if (selected) setSelection({ latestId: latest?.id, site: selected });
+          setSelection(selected ? { latestId: latest?.id, site: selected } : undefined);
         }}>
+          <option value="">주사 부위 선택</option>
           {injectionSites.map((item) => <option key={item}>{item}</option>)}
         </select>
       </label>
-      <button className="primary" disabled={saving}>현재 시각으로 기록</button>
+      <button className="primary" disabled={saving || !site}>현재 시각으로 기록</button>
       <Feedback message={message} />
     </form>
     <section className="card">
@@ -51,6 +53,12 @@ export default function InjectionPage() {
         {injections.slice(0, 2).map((entry) => <li key={entry.id}>
           <strong>{entry.site}</strong>
           <time dateTime={entry.at}>{time(entry.at)}</time>
+          <EditRecord at={entry.at} label="주사 기록" onSave={(at, data) =>
+            updateRecord("injections", entry.id, at, { site: injectionSites.find((site) => site === data.get("site")) ?? entry.site })}>
+            <label>주사 부위<select name="site" defaultValue={entry.site}>
+              {injectionSites.map((site) => <option key={site}>{site}</option>)}
+            </select></label>
+          </EditRecord>
           <DeleteRecord kind="injections" id={entry.id} label={entry.site + " 주사 기록"} />
         </li>)}
       </ul> : <p>아직 주사 기록이 없어요.</p>}

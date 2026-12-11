@@ -3,7 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { Feedback, Heading, History } from "@/components/JournalUI";
 import { DeleteRecord } from "@/components/DeleteRecord";
-import { dayStart, record, scores, time, useClock, useJournal } from "@/lib/journal";
+import { EditRecord, editNumber } from "@/components/EditRecord";
+import { dayStart, record, scores, time, updateRecord, useClock, useJournal } from "@/lib/journal";
 export default function StatusPage() {
   const { states } = useJournal();
   const [score, setScore] = useState(0);
@@ -41,6 +42,19 @@ export default function StatusPage() {
       </div></details>
       <button className="primary" disabled={!score || saving}>상태 기록</button><Feedback message={message} />
     </form>
-    <History empty={!states.length}>{states.map((item) => <li key={item.id}><span>{item.score} · {scores[item.score - 1]}</span><time dateTime={item.at}>{time(item.at)}</time><DeleteRecord kind="states" id={item.id} label="현재 상태 기록" /></li>)}</History>
+    <History empty={!states.length}>{states.map((item) => <li key={item.id}>
+      <span>{item.score} · {scores[item.score - 1]}</span><time dateTime={item.at}>{time(item.at)}</time>
+      <EditRecord at={item.at} label="현재 상태 기록" onSave={(at, data) => updateRecord("states", item.id, at, {
+        score: Number(data.get("score")), sleep: editNumber(data, "sleep"), stress: editNumber(data, "stress"), water: editNumber(data, "water"),
+      })}>
+        <label>기분 점수<select name="score" defaultValue={item.score}>{scores.map((label, index) => <option key={label} value={index + 1}>{index + 1}점 · {label}</option>)}</select></label>
+        <div className="field-grid">
+          <label>수면 시간<input name="sleep" type="number" min="0" max="24" step="0.1" defaultValue={item.sleep} /></label>
+          <label>스트레스 (0–10)<input name="stress" type="number" min="0" max="10" defaultValue={item.stress} /></label>
+          <label>수분 섭취량 (mL)<input name="water" type="number" min="0" defaultValue={item.water} /></label>
+        </div>
+      </EditRecord>
+      <DeleteRecord kind="states" id={item.id} label="현재 상태 기록" />
+    </li>)}</History>
   </>;
 }
